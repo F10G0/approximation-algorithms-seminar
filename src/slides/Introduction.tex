@@ -1,0 +1,47 @@
+% !TEX root = ../BeamerTemplate.tex
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+%===============================================================================
+\section{Introduction}
+%===============================================================================
+\begin{frame}{Motivation and Overview}
+\begin{itemize}[itemsep=0pt, topsep=0pt]
+  \item Many optimization problems—Vertex Cover, TSP, Set Cover, Subset‐Sum—are NP‐hard, so efficient exact algorithms are unlikely.
+  \item \textbf{Approximation algorithms} trade a small loss in optimality for polynomial‐time solutions.
+\end{itemize}
+\end{frame}
+
+
+\begin{frame}{Key Concepts in Approximation}
+\begin{itemize}[itemsep=0pt]
+  \item We measure an algorithm’s quality by its \emph{approximation ratio} \(\rho(n)\), defined as
+    \[
+      \max\!\Bigl\{\tfrac{C_{\rm alg}}{C^*},\,\tfrac{C^*}{C_{\rm alg}}\Bigr\}
+      \;\le\;\rho(n),
+    \]
+    which for minimization gives \(C_{\rm alg}\le\rho(n)\,C^*\), and for maximization gives 
+    \(C_{\rm alg}\ge C^*/\rho(n)\).
+  \pause
+  \item \(\rho(n)\)\nobreakdash-\emph{approximation algorithm}: 
+    \begin{itemize}[itemsep=-10pt,topsep=-10pt]
+      \item Algorithm with an approximation ratio of \(\rho(n)\).
+    \end{itemize}
+  \item \emph{Constant‐factor} vs.\ \emph{input‐dependent} ratios:
+    \begin{itemize}[itemsep=-10pt,topsep=-10pt]
+      \item Constant: \(\rho(n)=c\) for all \(n\) (e.g.\ 2‐approximation).  
+      \item Growing: \(\rho(n)\) may be \(O(\log n)\), \(O(n^\alpha)\), etc.
+    \end{itemize}
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Key Concepts in Approximation}
+\begin{itemize}[itemsep=0pt]
+  \item \emph{Approximation schemes} trade accuracy for time:
+    \begin{itemize}[itemsep=-10pt,topsep=-10pt]
+      \item \textbf{Approximation Scheme}: for any \(\epsilon>0\), returns a \((1+\epsilon)\)-approximate solution.
+      \item \textbf{Polynomial-Time A.S.}: runs in time \(\mathrm{poly}(n)\).
+      \item \textbf{Fully Polynomial-Time A.S.}: runs in time \(\mathrm{poly}(n,1/\epsilon)\).
+    \end{itemize}
+  \item Some NP‐hard problems admit \emph{no constant‐factor} approximation unless \(\mathrm{P}=\mathrm{NP}\).
+\end{itemize}
+\end{frame}

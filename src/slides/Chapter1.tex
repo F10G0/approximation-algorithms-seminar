@@ -1,0 +1,103 @@
+% !TEX root = ../BeamerTemplate.tex
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+%===============================================================================
+\section{The Vertex‐Cover Problem}
+%===============================================================================
+\subsection{Problem Statement}
+
+\begin{frame}{Definition: Vertex Cover}
+Let $G = (V,E)$ be an undirected graph.  A \emph{vertex cover} of $G$ is a subset $C \subseteq V$ such that
+\[
+  \forall\,(u,v)\in E,\quad u \in C \;\lor\; v \in C.
+\]
+The \emph{minimum vertex cover problem} asks to find a vertex cover of smallest possible size.
+\end{frame}
+
+
+\begin{frame}{Example Graph}
+\centering
+\begin{tikzpicture}[roundnode/.style={circle,draw,minimum size=1cm}]
+  \node[roundnode] (A) at (-1.6,0)  {A};
+  \node[roundnode] (B) at (0.8,0)  {B};
+  \node[roundnode] (C) at (-0.8,2){C};
+  \node[roundnode] (D) at (1.6,2){D};
+  \draw (A)--(B) (A)--(C) (B)--(C) (B)--(D) (C)--(D);
+  
+  \pause
+  
+  % highlight a valid cover C={B,C}
+  \node[fill=blue!30,roundnode] at (B) {B};
+  \node[fill=blue!30,roundnode] at (C) {C};
+  \node[below=5em] {One minimum vertex cover is \(\{B,C\}\).};
+\end{tikzpicture}
+\end{frame}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{2-Approximation Algorithm}
+
+\begin{frame}[fragile]{2-Approximation: APPROX-VERTEX-COVER}
+\begin{lstlisting}[caption=\scalebox{1}{APPROX-VERTEX-COVER\,(G)}]
+$C = \varnothing$
+$E^\prime = G.E$
+
+while $E^\prime \neq \varnothing$
+  pick any edge $(u,v)$ in $E^\prime$
+  $C = C \cup \{u,v\}$
+  remove from $E^\prime$ all edges incident on $u$ or $v$
+
+return $C$
+\end{lstlisting}
+\end{frame}
+
+
+\begin{frame}{Step‐by‐Step Example}
+\centering
+\vspace{2em}
+\begin{tikzpicture}[roundnode/.style={circle,draw,minimum size=8mm}]
+  \node[roundnode] (A) at (-1.2,0)  {A};
+  \node[roundnode] (B) at (0.6,0)  {B};
+  \node[roundnode] (C) at (-0.6,1.5){C};
+  \node[roundnode] (D) at (1.2,1.5){D};
+  \draw (A)--(B) (A)--(C) (B)--(C) (B)--(D) (C)--(D);
+
+  \only<2->{\node[fill=blue!30,roundnode] at (A) {A};}
+  \only<2->{\node[fill=blue!30,roundnode] at (B) {B};}
+  \only<3->{\node[fill=blue!30,roundnode] at (C) {C};}
+  \only<3->{\node[fill=blue!30,roundnode] at (D) {D};}
+
+  \draw<2->[-, red, very thick] (A) -- (B);
+  \draw<3->[-, green, very thick] (A) -- (C);
+  \draw<3->[-, green, very thick] (B) -- (C);
+  \draw<3->[-, green, very thick] (B) -- (D);
+  \draw<4->[-, red, very thick] (C) -- (D);
+\end{tikzpicture}
+
+\begin{itemize}[itemsep=-10pt,topsep=20pt]
+  \item<1-> Initial: $C = \varnothing$, $E^\prime = \{AB,\,AC,\,BC,\,BD,\,CD\}$.  
+  \item<2-> Pick edge \((A,B)\): add \(A,B\).  Now $C=\{A,B\}$.  
+  \item<3-> All edges incident on \(A\) or \(B\) removed; remaining $E^\prime=\{CD\}$.  
+  \item<4-> Pick edge \((C,D)\): add \(C,D\).  Now $C=\{A,B,C,D\}$.  
+  \item<5-> $E^\prime$ empty $\;\Rightarrow\;$ return \(\{A,B,C,D\}\).  
+\end{itemize}
+\end{frame}
+
+
+\begin{frame}{Proof Sketch of 2‐Approximation}
+\begin{itemize}
+  \item Let \(A\) = the set of edges chosen in the \texttt{while} loop.  
+  \item No two edges in \(A\) share a vertex (they form a \emph{matching}).  
+  \item Any vertex cover must include at least one endpoint of each edge in \(A\), so 
+    \(\lvert C^* \rvert \ge \lvert A\rvert\).  
+
+  \pause
+  
+  \item Our algorithm adds both endpoints for each chosen edge, hence
+    \[
+      \lvert C\rvert \;=\; 2\,\lvert A\rvert 
+      \;\le\; 2\,\lvert C^*\rvert.
+    \]
+  \item Therefore, \(C\) is a 2‐approximation of the minimum vertex cover \(C^*\).
+\end{itemize}
+\end{frame}

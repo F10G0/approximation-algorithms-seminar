@@ -1,0 +1,155 @@
+% !TEX root = ../BeamerTemplate.tex
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+%===============================================================================
+\section{Randomization \& LP Relaxation}
+%===============================================================================
+
+\subsection{Randomized Approximation for MAX‐3‐CNF}
+
+\begin{frame}{MAX‐3‐CNF Satisfiability}
+\begin{itemize}[itemsep=0pt]
+  \item \textbf{Input}: a 3‐CNF formula \(\phi\) with \(m\) clauses, each clause has 3 literals.
+  \item \textbf{Goal}: find an assignment maximizing the number of satisfied clauses.
+  \item Let \(\mathrm{OPT}\) be the maximum number of satisfiable clauses.
+  \item Example formula:
+  \[
+    \phi
+    \;=\;
+    (x_1 \vee \neg x_2 \vee x_3)
+    \;\wedge\;
+    (\neg x_1 \vee x_2 \vee x_4)
+    \;\wedge\;
+    (x_2 \vee x_3 \vee \neg x_4)
+  \]
+\end{itemize}
+\end{frame}
+
+
+\begin{frame}[fragile]{Randomized Approximation for MAX-3-CNF}
+\begin{lstlisting}[caption=\scalebox{1}{RANDOMIZED-MAX-3CNF$(\phi)$}]
+foreach variable $x$ in $\phi$ do
+  if $rand() \le 0.5$
+    $x = \text{True}$
+  else
+    $x = \text{False}$
+return the complete variable assignment
+\end{lstlisting}
+\end{frame}
+
+
+\begin{frame}{Analysis of Randomized Algorithm}
+\begin{itemize}
+  \item For any clause \(C_i\) of three distinct literals, the probability it is \emph{not} satisfied is
+    \[
+      \Pr[\text{all three are False}] = \Bigl(\tfrac12\Bigr)^3 = \tfrac18.
+    \]
+  \item Hence \(\Pr[C_i\text{ is satisfied}] = 1 - 1/8 = 7/8\).
+  
+  \pause
+  
+  \item Let \(Y_i\) be the indicator that \(C_i\) is satisfied. Then
+    \(\mathbb{E}[Y_i]=7/8\), and by linearity
+    \[
+      \mathbb{E}[\text{\# satisfied}] = \sum_{i=1}^m \mathbb{E}[Y_i] 
+      = \tfrac78\,m \;\ge\;\tfrac78\,\mathrm{OPT}.
+    \]
+  \item Therefore expected approximation ratio is \(max\{\tfrac78,\tfrac87\} = 8/7\).
+\end{itemize}
+\end{frame}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{LP Relaxation for Weighted Vertex Cover}
+
+\begin{frame}{Weighted Vertex Cover (WVC)}
+\begin{itemize}[itemsep=0pt]
+  \item \textbf{Input}: graph \(G=(V,E)\) with weights \(w(v)>0\) for each \(v\in V\).
+  \item \textbf{Goal}: find \(C\subseteq V\) covering all edges, minimizing \(\sum_{v\in C}w(v)\).
+\end{itemize}
+\end{frame}
+
+
+\begin{frame}{LP Formulation and Relaxation}
+\[
+  \begin{aligned}
+  \min\quad & \sum_{v\in V} w(v)\,x_v
+  &\quad& \text{(0-1 Integer Program)}\\
+  \text{s.t.}\quad & x_u + x_v \ge 1 
+    && \forall\,(u,v)\in E,\\
+  & x_v \in \{0,1\} 
+    && \forall v\in V.
+  \end{aligned}
+\]
+\vspace{-0.5em}
+\[
+  \text{\(\Rightarrow\) NP‐hard to solve exactly}
+\]
+\pause
+\[
+  \begin{aligned}
+  \min\quad & \sum_{v\in V} w(v)\,\bar{x}_v
+  &\quad& \text{(LP Relaxation)}\\
+  \text{s.t.}\quad & \bar{x}_u + \bar{x}_v \ge 1 
+    && \forall\,(u,v)\in E,\\
+  & \textcolor{blue}{0 \le \bar{x}_v \le 1}
+    && \forall v\in V.
+  \end{aligned}
+\]
+\vspace{-0.5em}
+\[
+  \text{\(\Rightarrow\) solvable in polynomial time}
+\]
+\end{frame}
+
+\begin{frame}[fragile]{APPROX-MIN-WEIGHT-VC}
+\begin{lstlisting}[caption=\scalebox{1}{APPROX-MIN-WEIGHT-VC$(G, w)$}]
+$C = \varnothing$
+$\bar{x} = \text{solve LP‐relaxation}(G,w)$
+
+foreach vertex $v \in V$
+  if $\bar{x}_v \geq \frac{1}{2}$
+    $C = C \cup \{v\}$
+
+return $C$
+\end{lstlisting}
+\end{frame}
+
+
+\begin{frame}{Performance Analysis}
+\begin{itemize}[itemsep=-5pt]
+  \item LP optimum \(z^*\) satisfies 
+  \[
+      z^* = \sum_{v\in V}w(v)\bar{x}_v\;\le\;\sum_{v\in V}w(v)x_v = w(C^*).
+  \]
+
+  \pause
+  
+  \item Consider the weight of the cover. We have
+  \begin{equation}
+  \begin{split}
+      z^* &= \sum_{v\in V}w(v)\,\bar{x}_v \\
+      &\;\ge\sum_{v\in V\,:\,\bar{x}_v\ge 1/2} w(v)\,\bar{x}_v \\
+      &\;\ge\sum_{v\in V\,:\,\bar{x}_v\ge 1/2} w(v)\cdot\frac{1}{2} \\
+      &= \frac{1}{2} w(C)
+  \end{split}
+  \end{equation}
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Performance Analysis}
+\begin{itemize}[itemsep=0pt]
+  \item Combining two inequalities gives
+  \[
+      w(C)\;\le\;2\,z^* \;\le\; 2\,w(C^*).
+  \]
+
+  \pause
+  
+  \item For every edge \((u,v)\), the LP constraint \(\bar{x}_u+\bar{x}_v\ge1\) implies at least one of \(\bar{x}_u,\bar{x}_v\ge\tfrac12\). Hence every edge is covered by our rounding rule, so \(C\) is a valid vertex cover.
+
+  \pause
+  
+  \item Therefore, the LP‐rounding algorithm is a \(\mathbf{2}\)-approximation for the weighted vertex‐cover problem.
+\end{itemize}
+\end{frame}

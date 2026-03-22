@@ -1,0 +1,753 @@
+\documentclass[11pt,psfig,times]{article}
+\voffset=-2.2cm
+\hoffset=-2.1cm
+
+\setlength{\textwidth}{16.8cm}
+\setlength{\textheight}{22.8cm}
+
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{latexsym}
+\usepackage{times}
+\usepackage{amssymb}
+\usepackage{enumerate}
+\usepackage{bm}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{calc}
+\usepackage{subcaption}
+\usepackage{booktabs}
+\usepackage{float}
+\usetikzlibrary{arrows.meta,positioning}
+\tikzset{roundnode/.style={circle,draw,minimum size=8mm,inner sep=0pt}}
+\usepackage{algorithm}
+\usepackage[noend]{algpseudocode}
+
+
+\usepackage{amsfonts}
+\usepackage{amsthm, amsmath,amsfonts, amssymb}
+\theoremstyle{remark}
+\newtheorem{remark}{Remark}[subsection]
+\usepackage[protrusion=true,expansion=true]{microtype}
+
+
+\renewcommand{\thefootnote}{\fnsymbol{footnote}}
+\renewcommand{\baselinestretch}{1.1}
+
+\newcommand{\ignore}[1]{{}}
+
+
+\newtheoremstyle{boldhead}{3pt}{3pt}{\itshape}{}{\bfseries}{.}{0.5em}
+  {\thmname{#1}\ \thmnumber{#2}\thmnote{ \textnormal{(#3)}}}
+
+\theoremstyle{boldhead}
+\newtheorem{theorem}{Theorem}[subsection]
+\newtheorem{corollary}{Corollary}[subsection]
+\newtheorem{lemma}{Lemma}[subsection]
+\newtheorem{observation}{Observation}[subsection]
+\newtheorem{claim}{Claim}[subsection]
+\newtheorem{proposition}{Proposition}[subsection]
+\newtheorem{definition}{Definition}[subsection]
+\newtheorem{fact}{Fact}[subsection]
+
+\begin{document}
+
+\title{Approximation Algorithms}
+\author{Yifan Gong\thanks{Department of Computer Science, Technical University of Munich. {\tt go72tol@mytum.de}}}
+\date{\today}
+\maketitle
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+%===============================================================================
+\section{Introduction}\label{sec:intro}
+%===============================================================================
+
+\paragraph{Motivation.}
+Many central optimization problems are NP-hard, so exact polynomial-time algorithms are unlikely.
+Approximation algorithms trade exact optimality for \emph{provable} guarantees within a factor of the optimum while keeping polynomial running time.
+
+\subsection*{Key concepts}
+\begin{itemize}[leftmargin=1.4em,itemsep=2pt,topsep=2pt]
+  \item \textbf{Approximation ratio.}
+  For minimization, an algorithm is an \(\alpha(n)\)-approximation if \(\mathrm{cost}(\mathrm{ALG})\le \alpha(n)\cdot \mathrm{cost}(\mathrm{OPT})\).
+  For maximization, if \(\mathrm{cost}(\mathrm{OPT})\le \alpha(n)\cdot \mathrm{cost}(\mathrm{ALG})\).
+  Here \(\alpha(n)\) may be a constant (e.g., \(2\)) or depend on input size (e.g., \(\ln n\)).
+  \item \textbf{Randomized guarantees.}
+  We say an algorithm achieves ratio \(\alpha\) \emph{in expectation} if
+  \(\mathbb{E}[\mathrm{ALG}]\) satisfies the above inequality; analogously one can require it \emph{with high probability}.
+  \item \textbf{PTAS / FPTAS.}
+  A PTAS returns a \((1+\varepsilon)\)-approximate solution for any fixed \(\varepsilon>0\) in time \(n^{f(1/\varepsilon)}\).
+  An FPTAS is polynomial in both \(n\) and \(1/\varepsilon\).
+  \item \textbf{Inapproximability.}
+  Via gap-preserving reductions, one shows that no polynomial-time \(\alpha(n)\)-approximation exists (unless \(\mathrm{P}=\mathrm{NP}\)).
+  The achievable lower bounds can depend on encoding (e.g., ratios whose values are polynomially encodable).
+\end{itemize}
+
+\subsection*{What is new beyond CLRS Chapter 35}
+\begin{itemize}[leftmargin=1.4em,itemsep=2pt,topsep=2pt]
+  \item \textbf{Vertex Cover (Sec.~\ref{sec:VC}).} Linear-time single-pass implementation (marking instead of deletions); a tight example with step-by-step trace; a short matching-perspective remark.
+  \item \textbf{Metric TSP (Sec.~\ref{sec:tsp}).} A DFS full-walk figure linking “MST doubling \(\to\) preorder shortcutting”; explicit runtime notes (Prim vs.\ Kruskal on complete graphs); an encoding remark strengthening the non-metric hardness statement.
+  \item \textbf{Set Cover (Sec.~\ref{sec:setcover}).} Bucketed inverted-index implementation with total time \(O(\sum_{S\in\mathcal{F}}|S|)\); small worked example with the geometric-decay analysis.
+  \item \textbf{Randomization \& LP (Sec.~\ref{sec:rand-lp}).} MAX-3-CNF explicitly assumes distinct literals for the \(7/8\) bound; Weighted Vertex Cover includes tight examples (factor \(2\) and LP gap \(3/2\)) plus a brief complexity remark.
+  \item \textbf{Subset Sum (Sec.~\ref{sec:subset-sum}).} A compact proof of the trimming invariant, a bound \(|L'_i|=O((n/\varepsilon)\ln t)\), and a short contrast with exact list-DP.
+\end{itemize}
+
+\paragraph{Source note (once and for all).}
+This write-up is based on Chapter~35 of \emph{Introduction to Algorithms} (CLRS, 3rd ed.).
+Subsequent sections draw on that chapter; we will not repeat this citation each time.
+
+\clearpage
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+%===============================================================================
+\section{Vertex Cover: a 2-approximation and its matching perspective}\label{sec:VC}
+%===============================================================================
+
+\subsection{A simple 2-approximation}\label{subsec:VC-2approx}
+
+\paragraph{Problem.}
+Given an undirected graph $G=(V,E)$, a set $C\subseteq V$ is a \emph{vertex cover} if every edge has at least one endpoint in $C$.
+Let $C^\ast$ denote a minimum vertex cover (MVC) and $C$ the cover returned by our algorithm in this section.
+
+\begin{algorithm}[H]
+\caption{\textsc{Approx-Vertex-Cover}$(G)$}
+\begin{algorithmic}[1]
+\State $C \gets \varnothing$,\quad $E' \gets E$
+\While{$E' \neq \varnothing$}
+  \State choose $(u,v) \in E'$
+  \State $C \gets C \cup \{u,v\}$
+  \State $E' \gets E' \setminus \{\, e \in E' : e \cap \{u,v\} \neq \varnothing \,\}$
+\EndWhile
+\State \Return $C$
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{Linear-time implementation.}
+Store the edges in an array $E[1..m]$ and keep a boolean array marked[$v$].
+Scan $E$ once with a pointer $p$; whenever $(u_p,v_p)$ has both endpoints unmarked,
+insert $u_p,v_p$ into $C$ and set them marked. No edges are physically deleted.
+Each edge is inspected once and each vertex marked at most once, so the time is
+$O(|E|+|V|)$ and the extra space is $O(|V|)$.
+
+\medskip
+
+\begin{theorem}[Correctness and $2$-approximation]\label{thm:vc-2}
+The algorithm outputs a vertex cover $C$ with $|C| \le 2\,|C^\ast|$.
+\end{theorem}
+\begin{proof}
+To prove correctness, when an edge $e=(u,v)$ is scanned, if both endpoints are unmarked we insert $u$ and $v$ into $C$, otherwise at least one endpoint already lies in $C$; hence every edge is incident to $C$. To prove the $2$-approximation, let \(\mathcal{P}=\{\{u,v\} : (u,v)\,\text{was chosen by the algorithm}\}\) be the family of unordered pairs added during the run. By construction these pairs are pairwise disjoint. Any minimum vertex cover \(C^\ast\) must contain at least one vertex from each pair in \(\mathcal{P}\), and because the pairs are disjoint these chosen vertices are all distinct; hence \(|C^\ast|\ge|\mathcal{P}|\). The algorithm returns \(C\) containing both vertices of each pair, so \(|C|=\sum_{\{u,v\}\in\mathcal{P}}|\{u,v\}|=2|\mathcal{P}|\le 2|C^\ast|\).
+\end{proof}
+
+\paragraph{Tight example.}
+Consider the 4-vertex graph with $V=\{A,B,C,D\}$ and $E=\{AB,AC,BC,BD,CD\}$. One minimum vertex cover is $C^\ast=\{B,C\}$ of size~2.
+
+\begin{figure}[htbp]
+\centering
+
+\begin{subfigure}{0.82\linewidth}
+\centering
+\begin{tikzpicture}
+  \node[roundnode] (A) at (-1.6,0)  {A};
+  \node[roundnode,fill=black!15] (B) at (0.8,0)  {B};
+  \node[roundnode,fill=black!15] (C) at (-0.8,2){C};
+  \node[roundnode] (D) at (1.6,2){D};
+  \draw (A)--(B) (A)--(C) (B)--(C) (B)--(D) (C)--(D);
+\end{tikzpicture}
+\caption{Minimum vertex cover $C^\ast=\{B,C\}$.}
+\label{fig:vc-mvc}
+\end{subfigure}
+
+\medskip
+
+\begin{subfigure}{0.82\linewidth}
+\centering
+\begin{tikzpicture}
+  \node[roundnode,fill=black!15] (A) at (-1.6,0)  {A};
+  \node[roundnode,fill=black!15] (B) at (0.8,0)  {B};
+  \node[roundnode,fill=black!15] (C) at (-0.8,2){C};
+  \node[roundnode,fill=black!15] (D) at (1.6,2){D};
+  \draw (A)--(B) (A)--(C) (B)--(C) (B)--(D) (C)--(D);
+\end{tikzpicture}
+\caption{\textsc{APPROX-VERTEX-COVER} returns $C=\{A,B,C,D\}$.}
+\label{fig:vc-approx}
+\end{subfigure}
+
+\caption{Minimum vertex cover vs.\ the 2-approximate cover on the same graph.}
+\label{fig:vc-two}
+\end{figure}
+
+Running \textsc{Approx-Vertex-Cover} (one possible run under a specific tie-breaking) gives the following trace:
+\begin{center}
+\begin{tabular}{l|l|l}
+\textbf{Iteration} & \textbf{Chosen edge} & \textbf{State $(C,\,E')$} \\ \hline
+Initial & --  & $C=\varnothing$; $E'=\{AB,AC,BC,BD,CD\}$ \\ \hline
+1       & $AB$ & $C=\{A,B\}$; $E'=\{CD\}$                 \\ \hline
+2       & $CD$ & $C=\{A,B,C,D\}$; $E'=\varnothing$        \\
+\end{tabular}
+\end{center}
+Thus $|C|=4$ while $|C^\ast|=2$, matching the bound in Theorem~\ref{thm:vc-2}.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\subsection{Matching perspective: realizability and bounds}\label{subsec:VC-matching}
+
+\begin{proposition}[Matching perspective]\label{prop:matching}
+Let $M$ be the set of edges chosen by the algorithm, $M^\ast$ a maximum matching, and $C^\ast$ a minimum vertex cover. Then:
+\begin{enumerate}[label=(\roman*),itemsep=2pt,topsep=2pt]
+  \item \textbf{Algorithmic matching.} $M$ is a maximal matching and $|C|=2|M|$.
+  \item \textbf{Realizability.} For any maximal matching $\widetilde M$, there exists a tie-breaking that makes the algorithm select exactly $\widetilde M$ (in some order); in particular, one can realize $M^\ast$.
+  \item \textbf{Lower bound.} $|M^\ast|\le |C^\ast|$.
+  \item \textbf{Chain \& range.} Consequently \( |C|=2|M|\le 2|M^\ast|\le 2|C^\ast| \). For any tie-breaking rule, the output has the form \(2|M|\) for some maximal $M$; hence all possible outputs are precisely \( \{\,2|M| \mid M \text{ is a maximal matching}\,\} \), and in particular \( |C^\ast|\le |C|\le 2|M^\ast| \).
+  \item \textbf{Tightness iff \(M^\ast=C^\ast\).} There exists a tie-breaking that attains the worst-case ratio \( |C|/|C^\ast|=2 \) if and only if \( |M^\ast|=|C^\ast| \) (e.g., in bipartite graphs).
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}[Proof sketch]
+(i) After choosing $(u,v)$, later choices cannot touch $u$ or $v$, so chosen edges are disjoint; if an edge were disjoint from $M$, it would be chosen when scanned, hence $M$ is maximal; each chosen edge adds both endpoints to $C$, so $|C|=2|M|$. 
+(ii) Always pick an edge of $\widetilde M$; removals never delete other edges of $\widetilde M$ (they are disjoint); maximality ensures termination without extra picks. 
+(iii) Every edge in a matching forces a distinct endpoint in any cover (inject into $C^\ast$). 
+(iv) follows from (i)–(iii).
+(v) If \( |M^\ast|=|C^\ast| \), realize \(M^\ast\) by (ii) to get \( |C|=2|M^\ast|=2|C^\ast| \).
+\end{proof}
+
+\clearpage
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+%===============================================================================
+\section{The Traveling Salesperson Problem (TSP)}\label{sec:tsp}
+%===============================================================================
+
+\subsection{Metric TSP: a 2-approximation via MST doubling}\label{subsec:metric-tsp}
+
+\paragraph{Problem.}
+Given a complete undirected graph \(G=(V,E)\) with nonnegative, symmetric costs
+\(c(u,v)\) and \(c(u,u)=0\), a \emph{tour} is a Hamiltonian cycle
+\(H=(v_1,\dots,v_n,v_1)\) of cost \(c(H)=\sum_{i=1}^n c(v_i,v_{i+1})\).
+In the \emph{metric} version the costs satisfy the triangle inequality
+\[
+\forall\,u,v,w\in V:\; c(u,w)\le c(u,v)+c(v,w).
+\]
+Let \(H^*\) denote an optimal tour.
+
+\begin{algorithm}[H]
+\caption{\textsc{Approx-TSP-Tour}$(G,c)$}
+\label{alg:approx-tsp}
+\begin{algorithmic}[1]
+\Require Complete graph \(G=(V,E)\) with metric costs \(c\)
+\Ensure A Hamiltonian tour \(H\)
+\State choose an arbitrary root \(r \in V\)
+\State \(T \gets \mathrm{MST}(G,c)\) \Comment{minimum spanning tree of \(G\) under \(c\)}
+\State \(P \gets \mathrm{DFSOrder}(T,r)\) \Comment{depth-first preorder from \(r\)}
+\State \Return \(P\) appended with \(r\) to close the cycle
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{Running time.}
+By classical algorithms of Prim and Kruskal \cite{Prim1957,Kruskal1956} and standard analyses \cite[§23.2]{CLRS}, computing an MST runs in \(O(|E|\log|V|)\) time in general (e.g., Prim with a heap or Kruskal with sorting and union–find).
+Since \(G\) is complete, \(|E|=\Theta(|V|^2)\); a Prim implementation achieves \(O(|V|^2)\), whereas Kruskal remains \(\Theta(|V|^2\log|V|)\).
+The preorder construction is \(O(|V|)\).
+Therefore, the overall running time is \(O(|V|^2)\).\footnote{Prim’s algorithm may start from any root; the seed only affects the growth order. With distinct edge weights the MST is unique; with ties, multiple MSTs may exist but all have the same optimal total weight.}
+
+\paragraph{Illustration.}
+To build intuition for the doubling–shortcutting scheme, we show one DFS \emph{full walk} \(W\) on an MST \(T\).
+The numbered labels (1–8) on the arrows in Figure~\ref{fig:tsp-walk-shortcut} indicate the step order in which the DFS traverses the tree edges.
+From \(W\) we obtain the \emph{preorder list} \(P\) by keeping only the first visit to each vertex (shortcutting revisits), and finally append the root \(r\) to form the tour \(H\) (in the figure we chose \(r=a\)).
+
+\begin{figure}[H]
+\centering
+\begin{minipage}{0.86\linewidth}
+\centering
+\tikzset{roundnode/.style={circle,draw,minimum size=8mm,inner sep=0pt}}
+\begin{tikzpicture}[>=Stealth]
+  \node[roundnode] (a) at (0,2) {a};
+  \node[roundnode] (b) at (-2,0) {b};
+  \node[roundnode] (c) at (2,0) {c};
+  \node[roundnode] (d) at (-3,-2) {d};
+  \node[roundnode] (e) at (-1,-2) {e};
+
+  % A DFS full walk W on T (each tree edge twice)
+  \draw[->] (a) to[bend right=10] node[midway,above left=-2pt,font=\scriptsize]{1} (b);
+  \draw[->] (b) to[bend right=10] node[midway,above left=-2pt,font=\scriptsize]{2} (d);
+  \draw[->] (d) to[bend right=10] node[midway,below right=-2pt,font=\scriptsize]{3} (b);
+  \draw[->] (b) to[bend right=10] node[midway,below left=-2pt,font=\scriptsize]{4} (e);
+  \draw[->] (e) to[bend right=10] node[midway,above right=-2pt,font=\scriptsize]{5} (b);
+  \draw[->] (b) to[bend right=10] node[midway,below right=-2pt,font=\scriptsize]{6} (a);
+  \draw[->] (a) to[bend right=10] node[midway,below left=-2pt,font=\scriptsize]{7} (c);
+  \draw[->] (c) to[bend right=10] node[midway,above right=-2pt,font=\scriptsize]{8} (a);
+\end{tikzpicture}
+
+\vspace{0.5em}
+\[
+\begin{aligned}
+W \;&=\; [\,\underline{a},\;\underline{b},\;\underline{d},\;\textcolor{gray}{b},\;\underline{e},\;\textcolor{gray}{b},\;\textcolor{gray}{a},\;\underline{c},\;\textcolor{gray}{a}\,],\quad
+P \;=\; [\,a,\;b,\;d,\;e,\;c\,],\quad
+H \;=\; [\,a,\;b,\;d,\;e,\;c,\;a\,].
+\end{aligned}
+\]
+\end{minipage}
+\caption{From the DFS full walk \(W\) on \(T\) to the preorder list \(P\) and the tour \(H\); gray entries are revisits that are shortcut.}
+\label{fig:tsp-walk-shortcut}
+\end{figure}
+
+\begin{theorem}[2-approximation]\label{thm:tsp-2}
+Algorithm~\ref{alg:approx-tsp} returns a Hamiltonian tour \(H\) with \(c(H)\le 2\,c(H^*)\).
+\end{theorem}
+\begin{proof}
+Let \(T\) be an MST of \(G\).
+\begin{enumerate}[label=(\arabic*),leftmargin=2.2em]
+  \item \textbf{Doubling.} A DFS full walk \(W\) on \(T\) traverses each tree edge once forward and once backward; hence \(c(W)=\sum_{(u,v)\in T}\bigl(c(u,v)+c(v,u)\bigr)=2\,c(T)\).
+  \item \textbf{Shortcutting.} Replacing any subpath \(x\!\to\! y\!\to\! z\) where \(y\) is a revisit by the direct edge \(x\!\to\! z\) does not increase cost, by the triangle inequality \(c(x,z)\le c(x,y)+c(y,z)\). Repeatedly shortcutting all revisits yields a Hamiltonian tour \(H\) with \(c(H)\le c(W)=2\,c(T)\).
+  \item \textbf{Lower bound.} Deleting any edge from an optimal tour \(H^*\) yields a spanning tree \(T'\) with \(c(T')\le c(H^*)\). By optimality of \(T\), \(c(T)\le c(T')\le c(H^*)\).
+\end{enumerate}
+Therefore \(c(H)\le 2\,c(T)\le 2\,c(H^*)\).
+\end{proof}
+
+\clearpage
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\subsection{Inapproximability of general (non-metric) TSP}\label{sec:tsp-hard}
+
+\paragraph{Setup.}
+We drop the triangle inequality; edge costs remain nonnegative and symmetric.
+Input size is measured in bits under the standard binary encoding of edge costs.
+
+\paragraph{Gap-inducing reduction (overview).}
+Informally, to rule out a \(\rho(n)\)-approximation we map an input \(x\) to \(f(x)\) so that
+\(\mathrm{Yes}\Rightarrow \mathrm{OPT}(f(x))\le A(n)\) while
+\(\mathrm{No}\Rightarrow \mathrm{OPT}(f(x))\ge B(n)>\rho(n)\,A(n)\).
+A \(\rho(n)\)-approximation would then separate the two cases in polynomial time.
+The only caveat is \emph{encoding}: all numbers introduced (e.g., a large penalty \(M\)) must have polynomial bit length so the reduction itself remains polynomial-time.
+
+\medskip
+
+\begin{theorem}[No constant-factor approximation]\label{thm:no-const}
+Unless \(\mathrm{P}=\mathrm{NP}\), for every constant \(\rho>1\) there is no
+polynomial-time \(\rho\)-approximation for general TSP.
+\end{theorem}
+
+\begin{proof}
+We give a gap-inducing reduction from \textsc{Hamiltonian Cycle}.
+\begin{enumerate}[label=(\roman*),leftmargin=2em]
+  \item \emph{Construction.} Given \(G=(V,E)\) with \(n=|V|\), build \(G'=(V,\binom{V}{2})\) and set
+  \(c'(u,v)=1\) if \((u,v)\in E\), and \(c'(u,v)=M\) otherwise, with \(M>\rho n\) (e.g., \(M=\rho n+1\)).
+  \item \emph{Yes-case.} If \(G\) has a Hamiltonian cycle, then \(\mathrm{OPT}(G')=n\) (all edges of cost \(1\)).
+  \item \emph{No-case.} Otherwise every tour uses at least one nonedge and thus costs \(\ge (n-1)+M > \rho n\).
+  \item \emph{Implication.} A \(\rho\)-approximation returns \(\le \rho n\) in the Yes-case and \(> \rho n\) in the No-case, deciding \textsc{Hamiltonian Cycle} in polynomial time; contradiction unless \(\mathrm{P}=\mathrm{NP}\).
+  \item \emph{Encoding.} The value \(M\) has \(O(\log(\rho n))\) bits, so the transformation is polynomial-time.
+\end{enumerate}
+\end{proof}
+
+\begin{theorem}[No polynomially encodable ratio]\label{thm:polybounded}
+Let \(B(n)\ge 1\) be any function whose binary encoding length is polynomial in \(n\)
+(e.g., \(B(n)=n^{100}\) or \(B(n)=2^{n}\)).
+Unless \(\mathrm{P}=\mathrm{NP}\), there is no polynomial-time \(B(n)\)-approximation for general TSP.
+\end{theorem}
+
+\begin{proof}[Proof sketch]
+Set the forbidden cost to \(M=B(n)\cdot n+1\).
+Then \(\mathrm{OPT}=n\) in the Yes-case and \(\mathrm{OPT}>B(n)\cdot n\) in the No-case,
+so any \(B(n)\)-approximation would decide \textsc{Hamiltonian Cycle}.
+Since \(\log M=\Theta(\log B(n)+\log n)=\mathrm{poly}(n)\), the reduction is polynomial-time.
+\end{proof}
+
+\begin{remark}[Encoding limit]
+The reduction excludes ratios \(\alpha(n)\) as large as \(2^{\mathrm{poly}(n)}\) (since \(\log \alpha(n)\) is polynomial),
+but not super-exponential ratios whose forbidden cost would require super-polynomially many bits to encode.\footnote{Under \emph{unary} encoding the achievable gap is smaller, as large penalties inflate the input length.}
+\end{remark}
+
+\clearpage
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+%===============================================================================
+\section{Set Cover: a greedy $O(\ln n)$ approximation}\label{sec:setcover}
+%===============================================================================
+
+\paragraph{Problem.}
+Given a finite universe \(X\) with \(n=|X|\) and a family \(\mathcal{F}=\{S_1,\dots,S_m\}\subseteq 2^X\) such that \(\bigcup_{i=1}^m S_i=X\),
+find a minimum subfamily \(\mathcal{C}\subseteq\mathcal{F}\) whose union is \(X\).
+
+\paragraph{Greedy algorithm.}
+\begin{algorithm}[H]
+\caption{\textsc{Greedy-Set-Cover}$(X,\mathcal{F})$}
+\label{alg:greedy-sc}
+\begin{algorithmic}[1]
+\State $U \gets X$, \quad $\mathcal{C}\gets\varnothing$ \Comment{$U$ = uncovered elements}
+\While{$U\neq\varnothing$}
+  \State pick any $S\in\mathcal{F}$ maximizing $|S\cap U|$ \Comment{ties arbitrary; analysis unaffected}
+  \State $\mathcal{C}\gets \mathcal{C}\cup\{S\}$,\quad $U\gets U\setminus S$
+\EndWhile
+\State \Return $\mathcal{C}$
+\end{algorithmic}
+\end{algorithm}
+
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.1}
+\setlength{\tabcolsep}{6pt}
+\begin{tabular}{l|l|l}
+\textbf{Iteration} & \textbf{Chosen set} & \textbf{State $(\mathcal C,\,U)$} \\ \hline
+Initial & --   & $\mathcal C=\varnothing$;\; $U=\{1,2,3,4,5,6,7,8\}$ \\ \hline
+1       & $S_1$ & $\mathcal C=\{S_1\}$;\; $U=\{5,6,7,8\}$ \\ \hline
+2       & $S_2$ & $\mathcal C=\{S_1,S_2\}$;\; $U=\{7,8\}$ \\ \hline
+3       & $S_3$ & $\mathcal C=\{S_1,S_2,S_3\}$;\; $U=\varnothing$ \\
+\end{tabular}
+
+\vspace{0.3em}
+\noindent\emph{Instance:} $S_1=\{1,2,3,4\}$,\; $S_2=\{2,5,6\}$,\; $S_3=\{4,7,8\}$,\; $S_4=\{1,4,7\}$. Thus $|\mathcal C|=3$ for this run.
+\end{center}
+
+\paragraph{Running time.}
+Maintain for each element an inverted index $N(e)=\{S\in\mathcal F: e\in S\}$. Keep a bucket array $\mathrm{B}[0..n]$, where a set $S$ resides in bucket $\mathrm{B}[g(S)]$ indexed by its current gain $g(S)=|S\cap U|$ (the number of uncovered elements it contains). Initially $g(S)=|S|$ and $S\in\mathrm{B}[|S|]$. In each iteration, take any set from the highest nonempty bucket, add it to the cover, and for every newly covered element $e$ “notify’’ all incident sets $T\in N(e)$: if $T$ currently sits in bucket $k$, move it to bucket $k-1$. Throughout the process the bucket index of every $S$ always equals $|S\cap U|$, and indices only decrease; therefore a single pointer $\mathrm{cur}$ that scans buckets from high to low suffices, and it advances only when the current bucket becomes empty. Each incidence pair $(e,S)$ is processed at most once (since each $e$ is covered once and then never triggers again), so the total number of moves is $\sum_{S\in\mathcal F}|S|$, plus $O(n)$ pointer advances. Building $N(e)$ takes $O(\sum_{S\in\mathcal F}|S|)$ time and space. Hence the overall running time is $O(\sum_{S\in\mathcal F}|S|)$ with the same bound on extra space.
+
+\subsection{Approximation guarantee via geometric decay}\label{subsec:sc-approx}
+
+\noindent
+We now show that the greedy rule yields a logarithmic bound by proving a simple geometric decay of the uncovered set.
+
+Let \(n=|X|\) and \(k=|\mathcal C^\ast|\) be the size of an optimal cover.
+Write \(U_i\subseteq X\) for the set of elements still uncovered after \(i\) greedy steps, with \(U_0=X\).
+At step \(i\), the algorithm chooses a set \(S_i\in\mathcal F\) that maximizes \(|S_i\cap U_{i-1}|\).
+
+\medskip
+
+\begin{lemma}[Geometric shrinkage]\label{lem:sc-shrink}
+For every \(i\ge 1\), the uncovered set shrinks by a factor at most \(1-1/k\); that is,
+\(|U_i|\le |U_{i-1}|(1-1/k)\).
+\end{lemma}
+
+\begin{proof}
+Since there exists an optimal cover $\mathcal C^\ast$ of $X$ with $|\mathcal C^\ast|=k$, every subset of $X$—in particular $U_{i-1}$—is covered by these $k$ sets; thus some set covers at least $|U_{i-1}|/k$ elements of $U_{i-1}$. By maximality of the greedy choice, $|S_i\cap U_{i-1}|\ge |U_{i-1}|/k$, hence $|U_i|=|U_{i-1}|-|S_i\cap U_{i-1}|\le |U_{i-1}|(1-1/k)$.
+\end{proof}
+
+\begin{theorem}[Greedy is an \(O(\ln n)\)-approximation]\label{thm:sc-ln}
+The greedy algorithm satisfies \(|\mathcal C|/|\mathcal C^\ast|\le \ln n+1\).\footnote{Tie-breaking among maximizers does not affect the analysis.}
+\end{theorem}
+
+\begin{proof}
+By Lemma~\ref{lem:sc-shrink}, \(|U_i|\le n(1-1/k)^i\) for all \(i\).
+Let \(i^\ast=\lceil k\ln n\rceil\).
+Since \((1-1/k)^k<e^{-1}\), we have
+\[
+|U_{i^\ast}|
+\;\le\; n(1-1/k)^{i^\ast}
+\;\le\; n(1-1/k)^{k\ln n}
+\;<\; n\,e^{-\ln n}
+\;=\;1.
+\]
+Thus \(|U_{i^\ast}|=0\) (integrality), so the algorithm selects at most \(i^\ast\) sets:
+\(|\mathcal C|\le i^\ast=\lceil k\ln n\rceil\).
+Dividing by \(k\) gives
+\[
+\frac{|\mathcal C|}{|\mathcal C^\ast|}
+\;\le\; \frac{\lceil k\ln n\rceil}{k}
+\;\le\; \ln n+\frac{1}{k}
+\;\le\; \ln n+1.
+\]
+\end{proof}
+
+\paragraph{Takeaway.}
+The greedy rule picks the set with the best gain per cost. A simple averaging argument shows the uncovered part shrinks by a fixed fraction each round, giving a logarithmic guarantee. This pattern—enforcing steady relative progress and charging it to the optimum—captures a basic idea in approximation: simple local choices can yield clear global bounds for many covering problems.
+
+\clearpage
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+%===============================================================================
+\section{Randomization and LP Relaxation}\label{sec:rand-lp}
+%===============================================================================
+
+\subsection{A randomized $8/7$-approximation for MAX-3-CNF}\label{subsec:max3cnf}
+
+\paragraph{Problem.}
+Given a 3-CNF formula $\phi$ with $m$ clauses (each clause is a disjunction of three \emph{distinct} literals), let $\mathrm{OPT}$ be the maximum number of satisfiable clauses.
+
+\begin{algorithm}[H]
+\caption{\textsc{Randomized-MAX-3CNF}$(\phi)$}
+\label{alg:max3cnf}
+\begin{algorithmic}[1]
+\For{each variable $x$ in $\phi$}
+  \State set $x \gets \textsc{True}$ with prob.\ $1/2$ and $x \gets \textsc{False}$ otherwise
+\EndFor
+\State \Return the assignment
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{Running time.}
+Let \(n\) be the number of variables and \(m\) the number of clauses.
+The randomized algorithm sets each variable once, so it runs in \(O(n)\) time (ignoring evaluation of \(\phi\), which is not needed for the guarantee).
+
+\medskip
+
+\begin{theorem}[Expected $8/7$-approximation]\label{thm:max3-rand}
+Algorithm~\ref{alg:max3cnf} satisfies \(\mathrm{OPT}\big/\mathbb{E}[\mathrm{sat}]\le 8/7\), where \(\mathbb{E}[\mathrm{sat}]\) denotes the expected number of satisfied clauses under the algorithm’s random assignment.
+\end{theorem}
+
+\begin{proof}
+Each clause with three distinct literals is unsatisfied iff all three literals are false, which occurs with probability \(2^{-3}\); hence a clause is satisfied with probability \(1-2^{-3}=\tfrac{7}{8}\).
+Let \(Y_i\) be the indicator that clause \(i\) is satisfied. Then \(\mathbb{E}[Y_i]=\tfrac{7}{8}\) for every \(i\), and by linearity of expectation \(\mathbb{E}[\mathrm{sat}]=\sum_{i=1}^m \mathbb{E}[Y_i]=\tfrac{7}{8}\,m\).
+Since \(\mathrm{OPT}\le m\), it follows that \(\mathbb{E}[\mathrm{sat}]\ge \tfrac{7}{8}\,\mathrm{OPT}\), which is equivalent to \(\mathrm{OPT}\big/\mathbb{E}[\mathrm{sat}]\le 8/7\).
+\end{proof}
+
+\begin{corollary}[Existence of a $7/8$-fraction assignment]\label{cor:max3-exist}
+There exists an assignment that satisfies at least \(\tfrac{7}{8}\,m\) clauses; equivalently, \(\mathrm{OPT}\ge \tfrac{7}{8}\,m\).
+\end{corollary}
+
+\begin{proof}
+From Theorem~\ref{thm:max3-rand} we have \(\mathbb{E}[\mathrm{sat}]=\tfrac{7}{8}\,m\); by averaging, some assignment attains at least this value.
+\end{proof}
+
+\clearpage
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\subsection{Weighted Vertex Cover: LP relaxation and \(1/2\)-threshold rounding}\label{subsec:wvc-lp}
+
+\paragraph{Problem.}
+Given an undirected graph \(G=(V,E)\) and nonnegative vertex weights \(w:V\to\mathbb{R}_{\ge0}\), a \emph{vertex cover} is a set \(C\subseteq V\) that meets every edge. The \emph{Weighted Vertex Cover (WVC)} problem asks to minimize \(w(C)=\sum_{v\in C} w(v)\).
+
+\paragraph{0--1 ILP.}
+This formulation is exactly the Weighted Vertex Cover problem: \(x_v=1\) iff \(v\in C\), and the edge
+constraints enforce coverage. The decision version is NP-complete \cite{GJ79}.
+\[
+\begin{aligned}
+\min\ & \sum_{v\in V} w(v)\,x_v
+\quad\text{s.t. }\;
+x_u+x_v\ge 1\ \ (\forall\,(u,v)\in E),\;
+x_v\in\{0,1\}\ \ (\forall v\in V).
+\end{aligned}
+\]
+
+\paragraph{LP relaxation.}
+Relaxing integrality gives
+\[
+\begin{aligned}
+\min\ & \sum_{v\in V} w(v)\,\bar x_v
+\quad\text{s.t. }\;
+\bar x_u+\bar x_v\ge 1\ \ (\forall\,(u,v)\in E),\;
+0\le \bar x_v\le 1\ \ (\forall v\in V).
+\end{aligned}
+\]
+Let \(z^\ast=\sum_v w(v)\,\bar x_v\) be the LP optimum and let \(C^\ast\) be an optimal integral cover.
+Every 0--1 solution \((x_v)_{v\in V}\) that satisfies the ILP constraints is also feasible for the LP
+(\(x_v\in\{0,1\}\subset[0,1]\)), hence the ILP feasible region is a subset of the LP feasible region.
+Since we minimize the same linear objective over a \emph{superset}, it follows that \(z^\ast\le w(C^\ast)\).
+
+\begin{algorithm}[H]
+\caption{\textsc{Approx-Min-Weight-VC}$(G,w)$}
+\label{alg:wvc}
+\begin{algorithmic}[1]
+\State solve the LP to obtain \((\bar x_v)_{v\in V}\)
+\State \Return \(C=\{v\in V:\bar x_v\ge \tfrac12\}\)
+\end{algorithmic}
+\end{algorithm}
+
+\begin{theorem}[2-approximation via \(1/2\)-threshold rounding]\label{thm:wvc2}
+The returned set \(C\) is a vertex cover and \(w(C)\le 2\,w(C^\ast)\).
+\end{theorem}
+
+\begin{proof}
+\begin{enumerate}[label=(\roman*),leftmargin=2em,itemsep=2pt]
+\item \textbf{Coverage.} For any edge \((u,v)\), the LP constraint \(\bar x_u+\bar x_v\ge 1\) implies
+\(\max\{\bar x_u,\bar x_v\}\ge \tfrac12\); thus at least one endpoint is rounded into \(C\), so \(C\) covers every edge.
+\item \textbf{Cost bound.} For all \(v\), \(1_{\{\bar x_v\ge 1/2\}}\le 2\,\bar x_v\). Hence
+\(w(C)=\sum_{v} w(v)\,1_{\{\bar x_v\ge 1/2\}}\le \sum_v 2\,w(v)\,\bar x_v=2\,z^\ast\le 2\,w(C^\ast)\).
+\end{enumerate}
+\end{proof}
+
+\begin{fact}[Complexity]
+The 0--1 ILP for WVC is NP-complete in its decision form \cite{GJ79}.
+By contrast, linear programs can be solved in polynomial time (e.g., by the ellipsoid method or interior-point methods) \cite{Khachiyan1979,Karmarkar1984}.
+Therefore LP relaxation is a practical and efficiently solvable proxy for the NP-hard ILP.
+\end{fact}
+
+\paragraph{Examples.}
+\emph{(i) Tight ratio \(2\) on a single edge.}
+Let \(G\) have two vertices \(u,v\) and one edge \(uv\), with unit weights.
+The LP sets \(\bar x_u=\bar x_v=\tfrac12\), so \(z^\ast=1\); threshold rounding returns \(C=\{u,v\}\) of weight \(2\), whereas the optimal cover has weight \(1\) (pick either endpoint).
+Thus the rounding factor \(2\) is tight.
+
+\emph{(ii) Triangle \(G=K_3\) with unit weights.}
+Let \(V=\{u,v,w\}\), \(E=\{uv,vw,wu\}\); constraints are \(x_u+x_v\ge 1\), \(x_v+x_w\ge 1\), \(x_w+x_u\ge 1\).
+The LP optimum occurs at \(\bar x_u=\bar x_v=\bar x_w=\tfrac12\), giving \(z^\ast=3/2\).
+Threshold rounding selects \(C=\{u,v,w\}\) of weight \(3\), while an optimal cover has weight \(2\) (e.g., \(\{u,v\}\)), illustrating an LP integrality gap of \(3/2\) and the behavior of \(1/2\)-rounding on a simple cycle.
+
+\clearpage
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+%===============================================================================
+\section{Subset Sum: exact DP and an FPTAS via trimming}\label{sec:subset-sum}
+%===============================================================================
+
+\paragraph{Problem.}
+Given $S=\{x_1,\dots,x_n\}\subset\mathbb{Z}_{>0}$ and target $t>0$, find a subset $S'\subseteq S$ maximizing $\sum_{x\in S'} x$ subject to $\sum_{x\in S'} x \le t$.
+
+\subsection{Exact list-DP and worst-case bound}\label{subsec:ss-exact}
+
+\noindent
+We iterate over the items in a fixed order and maintain an increasing list $L$ of feasible sums, obtained by
+closing under “add the current item” and then capping at $t$.
+
+\begin{algorithm}[H]
+\caption{\textsc{Exact-Subset-Sum}$(S,n,t)$}
+\label{alg:exact-ss}
+\begin{algorithmic}[1]
+\State $L_0 \gets \langle 0 \rangle$
+\For{$i=1$ \textbf{to} $n$}
+  \State $L_i \gets \textsc{Merge-Lists}\big(L_{i-1},\, L_{i-1}+x_i\big)$
+  \State remove from $L_i$ all values $> t$
+\EndFor
+\State \Return $\max L_n$
+\end{algorithmic}
+\end{algorithm}
+
+\noindent
+We record three simple observations that we will use for correctness and bounds.
+
+\begin{observation}[Capping is harmless]\label{obs:capping}
+All items are positive. Once a partial sum exceeds $t$, adding more items only increases it; such entries can never become feasible later and may be dropped immediately.
+\end{observation}
+
+\begin{observation}[Merge covers all subsets]\label{obs:merge}
+The update $L_i:=\textsc{Merge-Lists}(L_{i-1},\,L_{i-1}+x_i)$ performs the standard ``skip or take $x_i$'' split. Every achievable sum after seeing $x_i$ is either already in $L_{i-1}$ (skip) or equals $y+x_i$ for some $y\in L_{i-1}$ (take). Duplicates are removed, distinct values are kept.
+\end{observation}
+
+\begin{observation}[Lists stay sorted]\label{obs:sorted}
+Initially $L_0$ is increasing. If $L_{i-1}$ is increasing, then $L_{i-1}+x_i$ is also increasing; a two-pointer merge of two increasing lists is increasing. Hence $L_i$ is increasing, and the maximum feasible sum equals the last element.
+\end{observation}
+
+\paragraph{Correctness.}
+By Observations~\ref{obs:merge} and \ref{obs:capping}, after processing $x_i$ the list before capping contains exactly all sums formable from $\{x_1,\dots,x_i\}$, and capping discards no candidate that could lead to an optimum. Therefore after item $i$ the list contains exactly all feasible sums $\le t$ for the prefix $\{x_1,\dots,x_i\}$. Using Observation~\ref{obs:sorted}, returning the last element at the end yields the optimal value.
+
+\paragraph{Worst-case complexity.}
+Even though each merge is linear in the list lengths, the list can double each round.
+Let $x_i=2^{i-1}$ for $i=1,\dots,n$ and set $t=2^n-1$. Then after processing $i$ items:
+\begin{itemize}[leftmargin=1.2em,itemsep=2pt,topsep=2pt]
+  \item all subset sums of $\{x_1,\dots,x_i\}$ are distinct (unique binary expansion);
+  \item all are $\le 2^i-1\le t$, so capping removes nothing;
+  \item $|L_i|=2^i$, and the next round forms a disjoint shifted copy before merging.
+\end{itemize}
+Thus the total time and space are $\Theta(2^n)$ in the worst case. In any instance, since $L_i$ is an increasing list of integers in $[0,t]$, we always have $|L_i|\le \min\{2^i,\,t+1\}$.
+
+\medskip
+\noindent
+This exponential blow-up motivates the trimmed (approximate) variant in the next subsection.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\subsection{Approximate list-DP via trimming}\label{subsec:ss-fptas}
+
+\noindent
+To mitigate the exponential blow-up of the exact list-DP, we insert a multiplicative trimming step.
+
+\paragraph{Trimming.}
+For an increasing list $L=\langle y_1<\cdots<y_\ell\rangle$ and tolerance $\delta>0$, define $\textsc{Trim}_\delta(L)$ to be the minimal increasing subsequence $R\subseteq L$ such that for every $y\in L$ there exists $z\in R$ with $y/(1+\delta)\le z\le y$. Equivalently, if $R=\langle y_{i_1},y_{i_2},\dots\rangle$ with $i_1=1$, then $y_{i_{k+1}}>(1+\delta)\,y_{i_k}$ for all $k$.
+
+\begin{algorithm}[H]
+\caption{\textsc{Approx-Subset-Sum}$(S,n,t,\varepsilon)$}
+\label{alg:fptas-ss}
+\begin{algorithmic}[1]
+\State $L'_0 \gets \langle 0 \rangle$, \quad $\delta \gets \varepsilon/(2n)$
+\For{$i=1$ \textbf{to} $n$}
+  \State $L_i \gets \textsc{Merge-Lists}\big(L'_{i-1},\, L'_{i-1}+x_i\big)$
+  \State remove from $L_i$ all values $> t$
+  \State $L'_i \gets \textsc{Trim}_\delta(L_i)$
+\EndFor
+\State \Return $\max L'_n$
+\end{algorithmic}
+\end{algorithm}
+
+\noindent\textit{Difference from Algorithm~\ref{alg:exact-ss}.}
+Insert one trimming line after capping and carry the trimmed list to the next iteration; all other steps are identical.
+
+\paragraph{Setup.}
+Fix $\delta=\varepsilon/(2n)$ with $0<\varepsilon\le1$.
+
+\medskip
+
+\begin{lemma}[Representation invariant]\label{lem:ss-repr}
+For every $i\in\{0,\dots,n\}$ and every $y\in L_i$ (the untrimmed list at round $i$), there exists $z\in L'_i$ with $y/(1+\delta)^i\le z\le y$.
+\end{lemma}
+\begin{proof}
+By induction on $i$. The base $i=0$ is immediate. For the step, each element of $L_i$ is either $y\in L'_{i-1}$ or $y+x_i$ with $y\in L'_{i-1}$; trimming keeps, for every candidate, a representative within a factor $(1+\delta)$, and chaining over $i$ rounds gives $y/(1+\delta)^i\le z\le y$.
+\end{proof}
+
+\begin{theorem}[Approximation guarantee]\label{thm:ss-approx}
+Let $y^\ast$ be the optimal sum $\le t$ and $z^\ast=\max L'_n$. Then $z^\ast\ge y^\ast/(1+\varepsilon)$.
+\end{theorem}
+\begin{proof}
+By Lemma~\ref{lem:ss-repr} with $i=n$ and $y=y^\ast$, we have $z^\ast\ge y^\ast/(1+\delta)^n$. Under $\delta=\varepsilon/(2n)$ and $0<\varepsilon\le1$, use $(1+\delta)^n\le e^{n\delta}=e^{\varepsilon/2}\le 1+\varepsilon/2+(\varepsilon/2)^2\le 1+\varepsilon$, hence $z^\ast\ge y^\ast/(1+\varepsilon)$.
+\end{proof}
+
+\begin{proposition}[List size after trimming]\label{prop:ss-size}
+For every $i$, the trimmed list satisfies $|L'_i|\le (3n/\varepsilon)\,\ln t$.
+\end{proposition}
+\begin{proof}
+By trimming, consecutive kept elements satisfy $z_{k+1}>(1+\delta)\,z_k$. Split off the optional zero and consider the positive part; since all $x_j>0$ are integers, the first positive element is at least $1$ and every element is at most $t$, hence $(1+\delta)^{k-1}\le z_k\le t$ and therefore $k-1\le \ln t/\ln(1+\delta)$. Using $\ln(1+x)\ge x/(1+x)$ for $x>0$ gives $1/\ln(1+\delta)\le (1+\delta)/\delta$, so $|L'_i|\le 1+((1+\delta)/\delta)\,\ln t$. Substituting $\delta=\varepsilon/(2n)$ and $0<\varepsilon\le 1$ yields $|L'_i|\le 1+(\frac{2n}{\varepsilon}+1)\ln t\le (3n/\varepsilon)\,\ln t$, where the constant absorbs the presence/absence of zero and rounding.
+\end{proof}
+
+\begin{corollary}[Running time and space]\label{cor:ss-time-space}
+Each merge-and-trim step takes $O(|L'_i|)$ time; by Proposition~\ref{prop:ss-size} we have $|L'_i|=O((n/\varepsilon)\,\ln t)$ uniformly in $i$, hence over $n$ iterations $T(n,t,\varepsilon)=O(n\cdot |L'_i|)=O(n^2\ln t/\varepsilon)$ and $S(n,t,\varepsilon)=\max_i|L'_i|=O(n\ln t/\varepsilon)$.
+\end{corollary}
+
+\begin{theorem}[FPTAS]\label{thm:ss-fptas}
+\textsc{Approx-Subset-Sum} is an FPTAS for \textsc{Subset Sum}: it returns a $(1+\varepsilon)$-approximation (Theorem~\ref{thm:ss-approx}) in time $O(n^2\ln t/\varepsilon)$ and space $O(n\ln t/\varepsilon)$ (Corollary~\ref{cor:ss-time-space}). Since $\ln t=\Theta(\mathrm{bitlength}(t))$, both bounds are polynomial in the input size and in $1/\varepsilon$.
+\end{theorem}
+
+\paragraph{Why trimming.}
+We need trimming to keep intermediate lists from blowing up. By enforcing a multiplicative spacing between consecutive representatives—i.e., maintaining a $(1+\delta)$-net of achievable sums—we compress each list to $O((1/\delta)\,\ln t)$ while still covering all scales. The same spacing parameter controls accuracy: one trimming step loses at most a factor $(1+\delta)$, and across $n$ rounds the cumulative loss stays within $(1+\delta)^n$. Setting $\delta=\varepsilon/(2n)$ strikes the balance: it caps the total loss by $1+\varepsilon$ and keeps every list to $O((n/\varepsilon)\,\ln t)$. In short, trimming trades list length for approximation quality via geometric spacing, turning the exact expand$\to$cap pipeline into an FPTAS without changing its overall structure.
+
+\clearpage
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\begin{thebibliography}{10}
+\setlength{\itemsep}{0pt plus .3pt}
+\setlength{\parsep}{0pt plus .3pt}
+\setlength{\parskip}{0pt plus .3pt}
+
+\bibitem{CLRS}
+T. H. Cormen, C. E. Leiserson, R. L. Rivest and C. Stein.
+{\em Introduction to Algorithms.\/} 3rd Edition, MIT Press, 2009.
+ISBN 978-0-262-03384-8.
+
+\bibitem{Prim1957}
+R. C. Prim.
+Shortest connection networks and some generalizations.
+{\em Bell System Technical Journal} 36(6) (1957), 1389--1401.
+
+\bibitem{Kruskal1956}
+J. B. Kruskal.
+On the shortest spanning subtree of a graph and the traveling salesman problem.
+{\em Proceedings of the American Mathematical Society} 7(1) (1956), 48--50.
+
+\bibitem{GJ79}
+M. R. Garey and D. S. Johnson.
+{\em Computers and Intractability: A Guide to the Theory of NP-Completeness.\/}
+W. H. Freeman, 1979.
+
+\bibitem{Khachiyan1979}
+L. G. Khachiyan.
+A polynomial algorithm in linear programming.
+{\em Soviet Mathematics Doklady}, 20 (1979), 191--194.
+
+\bibitem{Karmarkar1984}
+N. Karmarkar.
+A new polynomial-time algorithm for linear programming.
+{\em Combinatorica} 4(4) (1984), 373--395.
+
+\end{thebibliography}
+
+\end{document} 

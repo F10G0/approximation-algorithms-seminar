@@ -1,0 +1,356 @@
+% !TEX root = ../BeamerTemplate.tex
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{The traveling-salesperson problem}
+\subsection{Problem Statement}
+
+\begin{frame}{Traveling-Salesperson Problem (TSP)}
+\begin{itemize}
+  \item \textbf{Input:} A complete undirected graph $G=(V,E)$ and a nonnegative cost function
+    \[
+      c:V\times V\;\to\;\mathbb{R}_{\ge0},
+      \quad
+      c(u,v)=c(v,u),
+      \;c(u,u)=0.
+    \]
+  \item \textbf{Tour:} any Hamiltonian cycle 
+    \[
+      \pi=(v_1,v_2,\dots,v_n),
+      \quad
+      v_{n+1}\equiv v_1.
+    \]
+  \item \textbf{Cost:}
+    \[
+      c(\pi)
+      =\sum_{i=1}^{n}c\bigl(v_i,v_{i+1}\bigr).
+    \]
+  \item \textbf{Goal:} find a tour of minimum total cost.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Metric TSP (Triangle Inequality)}
+\begin{itemize}[itemsep=0pt]
+  \item \textbf{Metric assumption:}
+    \[
+      \forall\,u,v,w\in V:\quad
+      c(u,w)\;\le\;c(u,v)+c(v,w).
+    \]
+  \item Under this \emph{triangle inequality}, distances behave like a metric.
+  \item Many approximation algorithms rely on this property.
+\end{itemize}
+\end{frame}
+
+
+\begin{frame}{Example: Metric TSP on 4 Points}
+\centering
+\vspace{1em}
+\begin{tikzpicture}[scale=1.2,every node/.style={circle,draw,fill=white,inner sep=5pt}]
+  % Coordinates
+  \coordinate (A) at (0,0);
+  \coordinate (B) at (3,0.5);
+  \coordinate (C) at (2,2.5);
+  \coordinate (D) at (0.5,2);
+
+  % Nodes
+  \node (A) at (A) {A};
+  \node (B) at (B) {B};
+  \node (C) at (C) {C};
+  \node (D) at (D) {D};
+
+  % Draw all edges with precomputed distances
+  \draw[gray] (A) -- (B) node[draw=none,midway,below,font=\tiny,fill=none]{3.04};
+  \draw[gray] (A) -- (C) node[draw=none,midway,left,font=\tiny,fill=none]{3.20};
+  \draw[gray] (A) -- (D) node[draw=none,midway,left,font=\tiny,fill=none]{2.06};
+  \draw[gray] (B) -- (C) node[draw=none,midway,right,font=\tiny,fill=none]{2.06};
+  \draw[gray] (B) -- (D) node[draw=none,midway,below,font=\tiny,fill=none]{2.55};
+  \draw[gray] (C) -- (D) node[draw=none,midway,above,font=\tiny,fill=none]{1.58};
+
+  % Highlight one valid tour: A → B → C → D → A
+  \draw[->,red,very thick] (A) -- (B) -- (C) -- (D) -- (A);
+\end{tikzpicture}
+
+\begin{itemize}
+  \item Points in the plane, distances are Euclidean (triangle inequality holds).
+  \item Red arrows illustrate a Hamiltonian tour \(A\to B\to C\to D\to A\).
+  \item Total cost \(3.04 + 2.06 + 1.58 + 2.06 \approx 8.74\).
+\end{itemize}
+\end{frame}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{2-Approximation Algorithm}
+
+\begin{frame}[fragile]{2-Approximation: APPROX-TSP-TOUR}
+\begin{lstlisting}[caption={APPROX-TSP-TOUR\,(G,c)}]
+pick an arbitrary root $r \in V(G)$
+$T = \mathrm{MST\text{-}PRIM}(G,c,r)$
+$L = \mathrm{preorder\text{-}traversal}(T,r)$
+$H = L.append(r)$
+return the hamiltonian cycle $H$
+\end{lstlisting}
+\end{frame}
+
+
+% Frame: Building the Full Walk W with edge visit counts
+\begin{frame}{Building the Full Walk \(W\)}
+\centering
+\begin{tikzpicture}[level distance=1.6cm, sibling distance=2.4cm,
+  every node/.style={circle,draw,minimum size=1cm,font=\large,inner sep=1pt}]
+  % Tree nodes
+  \node (a) {a}
+    child { node (b) {b}
+      child { node (d) {d} }
+      child { node (e) {e} }
+    }
+    child { node (c) {c} };
+
+  % Highlight current node in pink
+  \only<1>{\node[fill=pink!150] at (a) {a};}
+  \only<2>{\node[fill=pink!150] at (b) {b};}
+  \only<3>{\node[fill=pink!150] at (d) {d};}
+  \only<4>{\node[fill=pink!150] at (b) {b};}
+  \only<5>{\node[fill=pink!150] at (e) {e};}
+  \only<6>{\node[fill=pink!150] at (b) {b};}
+  \only<7>{\node[fill=pink!150] at (a) {a};}
+  \only<8>{\node[fill=pink!150] at (c) {c};}
+  \only<9>{\node[fill=pink!150] at (a) {a};}
+
+  \draw<2>[->, red, very thick] (a) -- (b);
+  \draw<3>[->, red, very thick] (b) -- (d);
+  \draw<4>[->, red, very thick] (d) -- (b);
+  \draw<5>[->, red, very thick] (b) -- (e);
+  \draw<6>[->, red, very thick] (e) -- (b);
+  \draw<7>[->, red, very thick] (b) -- (a);
+  \draw<8>[->, red, very thick] (a) -- (c);
+  \draw<9>[->, red, very thick] (c) -- (a);
+
+  % Edge (a,b) visit count
+  \draw (a) -- (b);
+  \node[draw=none,font=\small] at ($(a)!0.5!(b)+(-2mm,2mm)$) {%
+    \only<1>{\color{black}0}%
+    \only<2>{\color{red}1}%
+    \only<3-6>{\color{black}1}%
+    \only<7>{\color{red}2}%
+    \only<8-9>{\color{black}2}%
+  };
+
+  % Edge (b,d) visit count
+  \draw (b) -- (d);
+  \node[draw=none,font=\small] at ($(b)!0.5!(d)+(-2mm,2mm)$) {%
+    \only<1-2>{\color{black}0}%
+    \only<3>{\color{red}1}%
+    \only<4>{\color{red}2}%
+    \only<5-9>{\color{black}2}%
+  };
+
+  % Edge (b,e) visit count
+  \draw (b) -- (e);
+  \node[draw=none,font=\small] at ($(b)!0.5!(e)+(2mm,2mm)$) {%
+    \only<1-4>{\color{black}0}%
+    \only<5>{\color{red}1}%
+    \only<6>{\color{red}2}%
+    \only<7-9>{\color{black}2}%
+  };
+
+  % Edge (a,c) visit count
+  \draw (a) -- (c);
+  \node[draw=none,font=\small] at ($(a)!0.5!(c)+(2mm,2mm)$) {%
+    \only<1-7>{\color{black}0}%
+    \only<8>{\color{red}1}%
+    \only<9>{\color{red}2}%
+  };
+\end{tikzpicture}
+
+\vspace{2em}
+\only<1>{\(W = [\,a\,]\)}
+\only<2>{\(W = [\,a,b\,]\)}
+\only<3>{\(W = [\,a,b,d\,]\)}
+\only<4>{\(W = [\,a,b,d,b\,]\)}
+\only<5>{\(W = [\,a,b,d,b,e\,]\)}
+\only<6>{\(W = [\,a,b,d,b,e,b\,]\)}
+\only<7>{\(W = [\,a,b,d,b,e,b,a\,]\)}
+\only<8>{\(W = [\,a,b,d,b,e,b,a,c\,]\)}
+\only<9>{\(W = [\,a,b,d,b,e,b,a,c,a\,]\)}
+\end{frame}
+
+
+% Frame 2: Pruning duplicates and forming H
+\begin{frame}{From Full Walk to Preorder Tour}
+\begin{itemize}[itemsep=0pt]
+  \item<1-> \textbf{Full walk \(W\):}\\
+    \(W = [\,a \to b \to d \to b \to e \to b \to a \to c \to a\,]\)
+  \pause
+  \item<2-> \textbf{Mark and remove duplicates to get \(L\):}\\
+    \(\displaystyle
+      W = [\,a,\;b,\;d,\;\alert{b},\;e,\;\alert{b},\;\alert{a},\;c,\;\alert{a}\,]
+      \;\longrightarrow\;
+      L = [\,a,\;b,\;d,\;e,\;c\,]
+    \)
+  \pause
+  \item<3-> \textbf{Append root \(\textcolor{blue}{a}\) to form \(H\):}\\
+    \(\displaystyle H = [\,a,\;b,\;d,\;e,\;c,\;\textcolor{blue}{a}\,]\)
+  \pause
+  \item<4-> Resulting Hamiltonian cycle \(H\) has cost \(\le2\,c(T)\).
+\end{itemize}
+\end{frame}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Proof Sketch}
+
+\begin{frame}{Full Walk: Each Tree Edge Twice}
+\begin{itemize}[itemsep=-5pt]
+  \item Consider the minimum spanning tree \(T\) of \(G\).
+  \item A \emph{full walk} \(W\) starts at the root \(r\), traverses every edge of \(T\), and backtracks when necessary.
+  \item In such a walk, each edge \((u,v)\in T\) is traversed exactly twice: once forward, once backward.
+  \item Hence the total cost of the full walk is
+    \begin{equation}
+    \begin{split}
+      c(W) &= \;\sum_{(u,v)\in T}\bigl(c(u,v)+c(v,u)\bigr) \\
+           &= \;2\sum_{(u,v)\in T}c(u,v) \\
+           &= \;2\,c(T).
+    \end{split}
+    \end{equation}
+\end{itemize}
+\end{frame}
+
+\begin{frame}{From Full Walk to Hamiltonian Tour}
+\begin{itemize}[itemsep=0pt]
+  \item The full walk \(W\) may visit vertices multiple times.  We \emph{shortcut} \(W\) by skipping repeated visits:
+  \[
+    \dots,x\to y\to z,\dots
+    \quad\longrightarrow\quad
+    \dots,x\to z,\dots
+  \]
+  \item By the triangle inequality,
+  \[
+    c(x,y)+c(y,z)\;\ge\;c(x,z),
+  \]
+  so every shortcut does not increase total cost.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{From Full Walk to Hamiltonian Tour}
+\begin{itemize}[itemsep=0pt]
+  \item After removing all repeated visits, we obtain a Hamiltonian cycle \(H\) with
+  \[
+    c(H)\;\le\;c(W)\;=\;2\,c(T).
+  \]
+  \item Finally, since \(c(T)\le c(H^*)\) for the optimal tour \(H^*\), we conclude
+  \[
+    c(H)\;\le\;2\,c(H^*),
+  \]
+  i.e.\ a 2‐approximation.
+\end{itemize}
+\end{frame}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%===============================================================================
+\subsection{Inapproximability of General TSP}
+%===============================================================================
+
+\begin{frame}{General TSP Has No Constant‐Factor Approximation}
+\begin{block}{Theorem}
+If $\mathrm{P}\neq\mathrm{NP}$, then for any constant $\rho>1$, there is no
+polynomial‐time $\rho$‐approximation algorithm for the \emph{general} Traveling
+Salesman Problem (i.e., without the triangle inequality).
+\end{block}
+\end{frame}
+
+%-------------------------------------------------------------------------------
+\begin{frame}{Reduction from Hamiltonian Cycle}
+\textbf{Given} an undirected graph $G=(V,E)$ with $N=|V|$, decide if $G$ has a
+Hamiltonian cycle.\\[1ex]
+
+\textbf{Construct} a complete graph $G^\prime=(V,E^\prime)$ with cost function
+\[
+  c^\prime(u,v)=
+  \begin{cases}
+    1,           & (u,v)\in E,\\
+    \rho\,N + 1,    & (u,v)\not\in E,
+  \end{cases}
+\]
+where $\rho>1$ is the hypothesized approximation factor.\\[1ex]
+
+\pause
+
+\bigskip
+\textbf{Key Observation:}
+\begin{itemize}[topsep=0pt]
+  \item If $G$ has a Hamiltonian cycle, then $G^\prime$ has a tour of cost exactly $N$.
+  \item If $G$ has no Hamiltonian cycle, every tour in $G^\prime$ must use at least one
+    "forbidden" edge costing $\rho N+1$, so its total cost is
+    \[
+      \ge (N-1)\cdot 1 + (\rho N+1) = \rho N + N \;>\; \rho N.
+    \]
+\end{itemize}
+\end{frame}
+
+%-------------------------------------------------------------------------------
+\begin{frame}{Reduction Illustration: \(G\to G^\prime\)}
+\centering
+\vspace{1em}
+\begin{tikzpicture}[node distance=1.5cm,every node/.style={circle,draw,minimum size=1cm}]
+
+  % Original graph G
+  \begin{scope}[xshift=-3cm]
+    \node (1) {1};
+    \node (2) [right=of 1] {2};
+    \node (3) [below=of 1] {3};
+    \node (4) [below=of 2] {4};
+    \draw (1) -- (2);
+    \draw (2) -- (4);
+    \draw (1) -- (3);
+    \draw (1) -- (4);
+    % missing edges: (3,4), (1,4), (2,3)
+    \node[draw=none,font=\large] at ($(3)!0.5!(4)+(0,-1.5)$) {\(\mathbf{G}\)};
+  \end{scope}
+
+  % Complete graph G'
+  \begin{scope}[xshift=+3cm]
+    \node (1') {1};
+    \node (2') [right=of 1'] {2};
+    \node (3') [below=of 1'] {3};
+    \node (4') [below=of 2'] {4};
+    % original edges in black
+    \draw[black] (1') -- (2') node[draw=none,midway,above,font=\small]{1};
+    \draw[black] (2') -- (4') node[draw=none,midway,right,font=\small]{1};
+    \draw[black] (1') -- (3') node[draw=none,midway,left,font=\small]{1};
+    \draw[black] (1') -- (4') node[draw=none,,font=\small] at ($(1')!0.3!(4')+(-0.3,0)$){1};
+    % forbidden edges in red
+    \draw[red,thick] (3') -- (4') node[draw=none,midway,below,font=\tiny]{\(\rho N\!+\!1\)};
+    \draw[red,thick] (2') -- (3') node[draw=none,font=\tiny] at ($(2')!0.3!(3')+(-0.1,0.25)$){\(\rho N\!+\!1\)};
+    \node[draw=none,font=\large] at ($(3')!0.5!(4')+(0,-1.5)$) {\(\mathbf{G^\prime}\)};
+  \end{scope}
+
+  % Arrows and labels
+  \draw[->,very thick] (0.4,-1.5) -- (2,-1.5) node[draw=none,midway,above] at ($(2)!0.5!(3')$){\small reduction};
+\end{tikzpicture}
+
+\centering
+\vspace{1em}
+In \(G\): only original edges exist.\\
+In \(G^\prime\): all missing edges get cost \(\rho N+1\).
+\end{frame}
+
+%-------------------------------------------------------------------------------
+\begin{frame}{Gap Analysis \& Conclusion}
+\begin{itemize}
+  \item In the \textbf{Yes} case: optimal tour cost $=N$.
+  \item In the \textbf{No} case: any tour cost $>\rho N$.
+  \item Thus any $p$‐approximation algorithm would distinguish the two cases:
+    \[
+      \text{Yes: }\;C_{\rm alg}\le \rho\cdot N,
+      \quad
+      \text{No: }\;C_{\rm alg}>\rho N,
+    \]
+    contradicting NP‐hardness of Hamiltonian Cycle unless $\mathrm{P}=\mathrm{NP}$.
+\end{itemize}
+\bigskip
+
+\pause
+
+\alert{Therefore, without the triangle inequality, TSP admits no constant‐factor
+approximation (unless $\mathrm{P}=\mathrm{NP}$).}
+\end{frame}

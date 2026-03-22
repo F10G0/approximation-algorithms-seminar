@@ -1,0 +1,318 @@
+% !TEX root = ../BeamerTemplate.tex
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+%===============================================================================
+\section{The Subset‐Sum Problem}
+%===============================================================================
+
+\subsection{Problem Statement}
+
+\begin{frame}{Optimization Version of Subset‐Sum}
+\begin{itemize}[itemsep=0pt]
+  \item \textbf{Input:} A set \(S = \{x_1,x_2,\dots,x_n\}\) of positive integers and a target \(t>0\).
+  \item \textbf{Goal:} Find a subset \(S^\prime\subseteq S\) whose sum is as large as possible but \(\le t\).
+  \[
+    \max_{S^\prime\subseteq S}\;\Bigl\{\sum_{x\in S^\prime}x\;\Big|\;\sum_{x\in S^\prime}x\le t\Bigr\}.
+  \]
+
+  \pause
+  
+  \item This problem is \emph{NP‐hard}, but admits a \emph{Fully Polynomial‐Time Approximation Scheme} (\(\mathrm{FPTAS}\)).
+\end{itemize}
+\end{frame}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Exact Exponential Algorithm}
+
+\begin{frame}[fragile]{Exponential Algorithm: EXACT‐SUBSET‐SUM}
+\begin{lstlisting}[caption=\scalebox{1}{EXACT-SUBSET-SUM$(S,n,t)$}]
+$L_0 = \langle 0 \rangle$
+for $i = 1$ to $n$
+  $L_i = \mathrm{MERGE\text{-}LISTS}(L_{i-1}, L_{i-1} + x_i)$
+  remove from $L_i$ all values greater than $t$
+return $maxvalue$ in $L_n$
+\end{lstlisting}
+\begin{itemize}
+  \item Here \(L_i\) stores all subset‐sums of \(\{x_1,\dots,x_i\}\) \(\le t\).
+  \item \(\,L_{i-1}+x_i\) means “add \(x_i\) to every element of \(L_{i-1}\)”.  
+  \item $\mathrm{MERGE\text{-}LISTS}$ merges and sorts two lists in \(O(|L|)\) time.
+  \item Running time and space can be \(O(2^n)\) in the worst case.
+\end{itemize}
+\end{frame}
+
+
+\begin{frame}{Exact‐Subset‐Sum: Worked Example}
+Let \(S = \{2,3,5\}\), target \(t=7\).  We track lists \(L_i\).
+
+\vspace{1em}
+\begin{tabular}{l l}
+  \pause
+  \(i=0:\) & \(L_0 = \langle 0\rangle\)\\[6pt]
+  \pause
+  \(i=1:\) & Merge \(\langle 0\rangle\) and \(\langle 0+2\rangle = \langle 2\rangle\):\\
+           & \(L_1 = \langle 0,\,2\rangle\) (all \(\le7\))\\[6pt]
+  \pause
+  \(i=2:\) & Merge \(\langle 0,2\rangle\) and \(\langle 0+3,\,2+3\rangle=\langle3,5\rangle\):\\
+           & raw = \(\langle0,2,3,5\rangle\) → \(L_2=\langle0,2,3,5\rangle\)\\[6pt]
+  \pause
+  \(i=3:\) & Merge \(\langle0,2,3,5\rangle\) and\\
+           &\(\langle0+5,2+5,3+5,5+5\rangle=\langle5,7,8,10\rangle\):\\
+           & raw = \(\langle0,2,3,5,5,7,8,10\rangle\) → remove >7 →\\
+           & \(\displaystyle L_3 = \langle0,2,3,5,7\rangle\)
+\end{tabular}
+
+\pause
+
+\vspace{1em}
+\(\max L_3 = 7\), so the exact algorithm returns \(7\), the best sum \(\le t\).
+\end{frame}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Definition: FPTAS}
+
+\begin{frame}{Fully Polynomial‐Time Approximation Scheme (FPTAS)}
+\begin{block}{FPTAS}
+A \emph{fully polynomial‐time approximation scheme} for an optimization problem is an algorithm that, given 
+an instance of size \(n\) and a parameter \(\epsilon>0\), produces in time 
+polynomial in both \(n\) and \(1/\epsilon\) a solution that is within a factor 
+\(1+\epsilon\) of optimal for minimization (or \(\tfrac{1}{1+\epsilon}\) for 
+maximization) instances.
+\end{block}
+
+\pause
+
+\begin{itemize}
+  \item Fully polynomial—running time is \(\mathrm{poly}(n,\,1/\epsilon)\).
+  \item Guarantees \((1+\epsilon)\)-approximation for any chosen \(\epsilon>0\).
+  \item Examples: \textbf{APPROX‐SUBSET‐SUM}, knapsack FPTAS, etc.
+\end{itemize}
+\end{frame}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{FPTAS via List Trimming}
+
+\begin{frame}[fragile]{FPTAS: TRIM}
+\begin{lstlisting}[caption={TRIM$(L, \delta)$}]
+$L^\prime = \langle y_1 \rangle$
+$last = y_1$
+for $i = 2$ to $|L|$ do
+  if $y_i > last \cdot (1 + \delta)$
+    $L^\prime.\text{append}(y_i)$
+    $last = y_i$
+return $L^\prime$
+\end{lstlisting}
+\end{frame}
+
+
+\begin{frame}{Illustration of TRIM with \(\delta=0.05\)}
+\centering
+\begin{tikzpicture}[every node/.style={draw,rectangle,minimum width=1cm,minimum height=1cm,align=center}]
+  % Original sorted list L
+  \node (y1) at (-2,0) {100};
+  \node (y2) at (-1,0) {101};
+  \node (y3) at (0,0)  {104};
+  \node (y4) at (1,0)  {200};
+  \node (y5) at (2,0)  {201};
+
+  % Step‐by‐step highlights
+  \only<1>{
+    \node[draw=none,above=3mm,font=\small,blue] at (y1) {\(last=y_1\)};
+    \node[fill=green!30] at (y1) {100};
+  }
+  \only<2>{
+    \node[draw=none,above=3mm,font=\small,blue] at (y1) {last};
+    \node[fill=green!30] at (y1) {100};
+    \node[red] at (y2) {101};
+    \node[draw=none,below=1.5cm] {Skip \(y_2=101\) since \(101 \le 100\,(1+0.05)=105\).};
+  }
+  \only<3>{
+    \node[draw=none,above=3mm,font=\small,blue] at (y1) {last};
+    \node[fill=green!30] at (y1) {100};
+    \node[red] at (y2) {101};
+    \node[red] at (y3) {104};
+    \node[draw=none,below=1.5cm] {Skip \(y_3=104\) since \(104 \le 100\,(1+0.05)=105\).};
+  }
+  \only<4>{
+    \node[draw=none,above=3mm,font=\small,blue] at (y4) {\(last=y_4\)};
+    \node[fill=green!30] at (y1) {100};
+    \node[red] at (y2) {101};
+    \node[red] at (y3) {104};
+    \node[fill=green!30] at (y4) {200};
+    \node[draw=none,below=1.5cm] {Keep \(y_4=200\) since \(200>100\,(1+0.05)=105\).};
+  }
+  \only<5>{
+    \node[draw=none,above=3mm,font=\small,blue] at (y4) {last};
+    \node[fill=green!30] at (y1) {100};
+    \node[red] at (y2) {101};
+    \node[red] at (y3) {104};
+    \node[fill=green!30] at (y4) {200};
+    \node[red] at (y5) {201};
+    \node[draw=none,below=1.5cm] {Skip \(y_5=201\) since \(201 \le 200\,(1+0.05)=210\).};
+  }
+  \only<6>{
+    \node[fill=green!30] at (y1) {100};
+    \node[fill=green!30] at (y4) {200};
+    \node[draw=none,below=1.5cm] {Result: \(L^\prime=\{100,200\}\).};
+  }
+\end{tikzpicture}
+\end{frame}
+
+
+\begin{frame}[fragile]{Approximation Algorithm: APPROX‐SUBSET‐SUM}
+\begin{lstlisting}[caption=\scalebox{1}{APPROX-SUBSET-SUM$(S,n,t,\epsilon)$}]
+$L^\prime_0 = \langle 0 \rangle$
+for $i = 1$ to $n$
+  $L_i = \mathrm{MERGE\text{-}LISTS}(L^\prime_{i-1}, L^\prime_{i-1} + x_i)$
+  remove from $L_i$ all values greater than $t$
+  $L^\prime_i = \mathrm{TRIM}(L_i,\epsilon/2n)$
+return $maxvalue$ in $L^\prime_n$
+\end{lstlisting}
+
+\pause
+
+\bigskip
+\emph{Note:} Choosing \(\delta = \frac{\epsilon}{2n}\) in the \(\mathrm{FPTAS}\) ensures the final error grows by at most \((1+\epsilon)\).  
+\end{frame}
+
+
+\begin{frame}{Example: APPROX-SUBSET-SUM}
+\textbf{Example:} \(S=\{104,102,201,101\},\,t=308,\,\epsilon=0.40.\) \\
+
+\pause
+
+\vspace{1em}
+Let \(\delta=\tfrac\epsilon{2n}=\tfrac{0.40}{8}=0.05\).  We track \(L_i\) before and after trimming:
+
+\pause
+
+\medskip
+\begin{tabular}{c|l|l}
+$\bm{i}$ & Raw $L_i$ (merged, $\le t$) & Trimmed $L^\prime_i$ (after $\mathrm{Trim}(\cdot,\delta)$) \\
+\hline
+0 & \(\langle0\rangle\) & \(\langle0\rangle\) \\
+1 & \(\langle0,104\rangle\) & \(\langle0,104\rangle\) \\
+2 & \(\langle0,102,104,206\rangle\) & \(\langle0,102,206\rangle\) \\
+3 & \(\langle0,102,201,206,303\textcolor{red}{,407}\rangle\) & \(\langle0,102,201,303\rangle\) \\
+4 & \(\langle0,101,102,201,203,302,303\rangle\) & \(\langle0,101,201,302\rangle\) \\
+\end{tabular}
+
+\pause
+
+\vspace{1em}
+\[
+  \max L^\prime_4 = 302,\,
+  \text{where the true optimum }307 = 104 + 102 + 101.
+\]
+\[
+  \frac{307 - 302}{307}\approx0.0163 \ll 0.40,
+\]
+so the returned result is well within a \((1+\epsilon)\)-factor of the \(\mathrm{OPT}\).
+\end{frame}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Approximation Ratio and Complexity}
+
+\begin{frame}{Approximation Guarantee}
+Let \(y^*\) be the optimal achievable sum \(\le t\).  We show by induction on \(i\) that after trimming,
+for every \(y\in L_i\) there is \(z\in L_i^\prime\) (the trimmed list) with
+\[
+  \frac{y}{1+\delta} \;\le\; z \;\le\; y.
+\]
+
+\pause
+
+\bigskip
+Thus after \(n\) steps, we expect to have
+\[
+  \frac{y^*}{(1+\delta)^n} \;\le\; z^* \;\le\; y^*.
+\]
+\end{frame}
+
+\begin{frame}{Approximation Guarantee: Detailed Proof}
+\textbf{Base (\(i=0\)):} \(L_0=L^\prime_0=\langle0\rangle\), so \(\frac{y}{(1+\delta)^0}=z=y=0\) trivially.\\
+
+\pause
+
+\bigskip
+\textbf{Inductive step:} Suppose true for \(L_{i-1}\).  In step \(i\) we form
+\[
+  L_i = \mathrm{MERGE\text{-}LISTS}(L^\prime_{i-1}, L^\prime_{i-1} + x_i),
+\]
+then trim to \(L_i^\prime\).  Any \(y\in L_i\) comes from either \(L^\prime_{i-1}\) or \(L^\prime_{i-1}+x_i\).
+
+\pause
+
+\bigskip
+By inductive hypothesis there is \(z\in L_{i-1}^\prime\) with \(\frac{y}{(1+\delta)^{i-1}} \;\le\; z \;\le\; y\).
+
+\pause
+
+\bigskip
+Trimming ensures that in \(L_i^\prime\) we keep a \(z\) with
+\[
+  \frac{y}{(1+\delta)^i} \;\le\; \frac{z}{1+\delta} \;\le\; z^\prime \;\le\; z \;\le\; y.
+\]
+This completes the proof.
+\end{frame}
+
+\begin{frame}{Approximation Guarantee: Detailed Proof (Cont.)}
+Since \(\delta=\frac{\epsilon}{2n}\), we have
+\[
+  (1+\delta)^n \;\le\; e^{n\delta}
+  \;=\; e^{\epsilon/2}
+  \;\le\; 1\,+\,\frac{\epsilon}{2}\,+\,(\frac{\epsilon}{2})^2
+  \;\le\;1\,+\,\epsilon
+  \quad(0<\epsilon<1).
+\]
+
+\pause
+
+Therefore the final returned \(\displaystyle z^*\) satisfies
+\[
+  z^* \;\ge\;\frac{y^*}{1+\epsilon},
+\]
+i.e.\ a \((1+\epsilon)\)-approximation.
+\end{frame}
+
+
+\begin{frame}{Complexity: List‐Size and Running Time}
+After trimming by factor \(1+\delta\), successive elements \(z\) in \(L_i^\prime\) satisfy
+\[
+  z_{k+1}\;>\;(1+\delta)\,z_k.
+\]
+
+\pause
+
+Starting from \(z_1=0\) (or 1), the maximum value \(\le t\) implies
+\[
+  (1+\delta)^{k-1} \;\le\; z_k \;\le\; t
+  \quad\Longrightarrow\quad
+  k\,-\,1 \;\le\; \frac{\ln t}{\ln(1+\delta)} \;\le\; \frac{(1+\delta)\ln t}{\delta},
+\]
+
+\pause
+
+so the number of elements in each list \(L_i\) is at most
+\[
+  k\,+\,1 \;=\; \frac{2n(1+\epsilon/2n)\ln t}{\epsilon} + 2
+  \;\le\; \frac{3n \ln t}{\epsilon} \in O\,\!\Bigl(\frac{n \ln t}{\epsilon}\Bigr)
+\]
+since \(0<\epsilon<1\).
+\end{frame}
+
+\begin{frame}{Complexity: List‐Size and Running Time}
+Each merge‐and‐trim step takes \(O(|L_i^\prime|)\), so over \(n\) iterations the total time is
+\[
+  O\,\!\bigl(n\cdot |L_i^\prime|\bigr)
+  \;=\;
+  O\,\!\Bigl(\tfrac{n^2\ln t}{\epsilon}\Bigr),
+\]
+which is polynomial in both \emph{input size} and \(1/\epsilon\). \\
+
+\bigskip
+Hence \textbf{APPROX-SUBSET-SUM} is an \(\mathrm{FPTAS}\).
+\end{frame}

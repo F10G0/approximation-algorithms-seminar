@@ -1,0 +1,171 @@
+% !TEX root = ../BeamerTemplate.tex
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+%===============================================================================
+\section{The Set‐Covering Problem}
+%===============================================================================
+\subsection{Problem Statement}
+
+\begin{frame}{Definition: Set Cover}
+Let $X$ be a finite universe and $\mathcal{F} = \{S_1,S_2,\dots,S_m\}$ a family of subsets $S_i \subseteq X$ such that 
+\[
+  \bigcup_{i=1}^m S_i = X.
+\]
+A \emph{set cover} is a subcollection $\mathcal{C}\subseteq\mathcal{F}$ with
+\[
+  \bigcup_{S\in\mathcal{C}} S = X.
+\]
+The \emph{minimum set cover problem} asks for a cover $\mathcal{C}$ of minimum cardinality $|\mathcal{C}|$.
+\end{frame}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Greedy Approximation Algorithm}
+
+\begin{frame}[fragile]{Greedy‐Set‐Cover Algorithm}
+\begin{lstlisting}[caption=\scalebox{1}{GREEDY‐SET‐COVER(X,\(\mathcal{F}\))}]
+$U_0 = X$
+$\mathcal{C} = \varnothing$
+$i = 0$
+
+while $U_i \neq \varnothing$
+  pick $S \in \mathcal{F}$ that maximizes $|S \cap U_i|$
+  $U_{i+1} = U_i \setminus S$
+  $\mathcal{C} = \mathcal{C} \cup \{S\}$
+  $i = i + 1$
+
+return $\mathcal{C}$
+\end{lstlisting}
+\end{frame}
+
+
+\begin{frame}{Step‐by‐Step Example with Intersection Sizes}
+\centering
+\begin{tikzpicture}[every node/.style={draw,rectangle,minimum width=3.2cm,minimum height=1cm,align=center}]
+  \useasboundingbox (-4,2) rectangle (4,-2);
+  % Set nodes
+  \node (S1) at (-2,0) {$S_1=\{1,2,3,4\}$};
+  \node (S2) at (2,0)  {$S_2=\{2,5,6\}$};
+  \node (S3) at (-2,-2)  {$S_3=\{4,7,8\}$};
+  \node (S4) at (2,-2){$S_4=\{1,4,7\}$};
+
+  % Initial universe
+  \only<1>{\node at (0,2) {$U_0 = \{1,2,3,4,5,6,7,8\}$};}
+
+  % Intersection sizes, step 1
+  \only<1>{
+    \node[draw=none, font=\small] at ($(S1)+(-3cm,0)$) {\textcolor{red}{$|S_1 \cap U_0| = 4$}};
+    \node[draw=none, font=\small] at ($(S2)+(3cm,0)$) {$|S_2 \cap U_0| = 3$};
+    \node[draw=none, font=\small] at ($(S3)+(-3cm,0)$) {$|S_3 \cap U_0| = 3$};
+    \node[draw=none, font=\small] at ($(S4)+(3cm,0)$) {$|S_4 \cap U_0| = 3$};
+  }
+
+  % After picking S1
+  \only<2->{\node[fill=blue!30] at (S1) {$S_1$};}
+  \only<2>{\node at (0,2) {$U_1 = \{5,6,7,8\}$};}
+
+  % Intersection sizes, step 2
+  \only<2>{
+    \node[draw=none, font=\small] at ($(S1)+(-2cm,0)$) {\textcolor{blue}0};
+    \node[draw=none, font=\small] at ($(S2)+(3cm,0)$) {\textcolor{red}{$|S_2 \cap U_1| = 2$}};
+    \node[draw=none, font=\small] at ($(S3)+(-3cm,0)$) {\textcolor{red}{$|S_3 \cap U_1| = 2$}};
+    \node[draw=none, font=\small] at ($(S4)+(3cm,0)$) {$|S_4 \cap U_1| = 1$};
+  }
+
+  % Pick S2 next
+  \only<3->{\node[fill=blue!30] at (S2) {$S_2$};}
+  \only<3>{\node at (0,2) {$U_2 = \{7,8\}$};}
+
+  % Intersection sizes, step 3
+  \only<3>{
+    \node[draw=none, font=\small] at ($(S1)+(-2cm,0)$) {\textcolor{blue}0};
+    \node[draw=none, font=\small] at ($(S2)+(2cm,0)$) {\textcolor{blue}0};
+    \node[draw=none, font=\small] at ($(S3)+(-3cm,0)$) {\textcolor{red}{$|S_3 \cap U_2| = 2$}};
+    \node[draw=none, font=\small] at ($(S4)+(3cm,0)$) {$|S_4 \cap U_2| = 0$};
+  }
+
+  % Pick S3 last
+  \only<4->{\node[fill=blue!30] at (S3) {$S_3$};}
+  \only<4>{\node[fill=yellow!30] at (0,2) {$U_3 = \varnothing$};}
+\end{tikzpicture}
+
+\vspace{4em}
+\only<5->{Selected cover: $\{S_1,S_2,S_3\}$ (size 3).}
+\end{frame}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Approximation Analysis}
+
+\begin{frame}{Analysis Overview}
+\begin{itemize}
+  \item Let the size of an optimal cover be \(k\), i.e.\ there exists \(\mathcal{C}^{\ast}\) with \(|\mathcal{C}^{\ast}|=k\).
+  \item Denote by \(U_i\subseteq X\) the set of elements still uncovered after \(i\) greedy steps.
+  \item Initially \(U_0 = X\), and we stop as soon as \(U_i=\varnothing\).
+  \item In each step, the algorithm picks a set covering the largest number of remaining elements.
+
+  \pause
+  
+  \item Since the \(k\) optimal sets together cover \(U_{i-1}\), one of them must cover at least \(\lvert U_{i-1}\rvert/k\) elements.
+  \item Therefore the greedy choice satisfies
+    \[
+      \bigl\lvert U_i \bigr\rvert
+      \;=\;\bigl\lvert U_{i-1}\bigr\rvert
+      \;-\;\bigl\lvert S_i\cap U_{i-1}\bigr\rvert
+      \;\le\;\bigl\lvert U_{i-1}\bigr\rvert
+      \Bigl(1 - \tfrac1k\Bigr).
+    \]
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Bounding the Number of Steps}
+From the recurrence 
+\(\lvert U_i\rvert \le \lvert X\rvert(1 - 1/k)^i\), we get
+\[
+  \lvert U_i\rvert 
+  \;\le\;\lvert X\rvert\,e^{-\,i/k}
+  \quad\text{(since }1 - x \le e^{-x}\text{).}
+\]
+We terminate when \(\lvert U_i\rvert < 1\), i.e.\ 
+\begin{equation}
+\begin{split}
+  &\quad\quad\lvert X\rvert\,e^{-\,i/k} < 1 \\
+  &\Leftrightarrow\;\;e^{-\,i/k} < \tfrac1{\lvert X\rvert} \\
+  &\Leftrightarrow\;\;-\frac{i}{k} < -\ln\lvert X\rvert \\
+  &\Leftrightarrow\;\;i > k\ln\lvert X\rvert.
+\end{split}
+\end{equation}
+\end{frame}
+
+
+\begin{frame}{\(O(\ln|X|)\)‐Approximation}
+Recall we need the smallest integer \(i\) such that
+\[
+  |X|\,e^{-\,i/k} < 1
+  \quad\Leftrightarrow\quad
+  i > k\ln|X|.
+\]
+Let
+\[
+  c \;=\;\bigl\lceil \ln|X|\bigr\rceil.
+\]
+
+\pause
+
+Then choose
+\[
+  i = c\,k
+\]
+guarantees \(|U_i|<1\).  Hence the greedy algorithm selects at most
+\[
+  |\mathcal{C}| \;\le\; i = c\,k \;=\; k\;\bigl\lceil \ln|X|\bigr\rceil = \bigl\lceil \ln|X|\bigr\rceil\,|\mathcal{C}^{\ast}|.
+\]
+
+\pause
+
+The approximation ratio is
+\[
+  \frac{|\mathcal{C}|}{|\mathcal{C}^{\ast}|} \;\le\; \bigl\lceil \ln|X|\bigr\rceil = c \in O(\ln|X|),
+\]
+i.e.\ \textbf{Greedy‐Set‐Cover} is an \(O(\ln|X|)\)‐approximation algorithm.
+\end{frame}
